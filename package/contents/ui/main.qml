@@ -1,0 +1,514 @@
+/*
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+import QtQuick
+import QtQuick.Layouts
+import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
+import org.kde.kirigami as Kirigami
+import org.kde.taskmanager as TaskManager
+import "orbit.js" as Orbit
+import "place.js" as Place
+import "launches.js" as Launches
+
+PlasmoidItem {
+    id: root
+
+    readonly property bool inPanel: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+        || Plasmoid.formFactor === PlasmaCore.Types.Horizontal
+    // The item of the whole panel, or null when the widget is not in a panel
+    property Item panelItem: null
+    // The object with the data inside Plasma's weather widget; it knows the place
+    property QtObject weatherControl: null
+
+    readonly property string weatherPlace: {
+        const station = weatherControl?.forecast?.station;
+        const known = typeof station?.latitude === "number" && typeof station?.longitude === "number";
+        return known ? station.latitude.toFixed(2) + ", " + station.longitude.toFixed(2) : "";
+    }
+    // Keep the last known place, the weather may come late or not at all
+    onWeatherPlaceChanged: if (weatherPlace !== "") Plasmoid.configuration.weatherPlace = weatherPlace
+
+    readonly property var place: Place.parse(Plasmoid.configuration.placeFromWeather
+        ? Plasmoid.configuration.weatherPlace : Plasmoid.configuration.place)
+    readonly property var orbit: Orbit.parse(Plasmoid.configuration.tle)
+    readonly property int minElevation: Plasmoid.configuration.minElevation
+
+    property var passes: []
+    property double plannedAt: 0
+    // The pass that is going on now, or null
+    property var pass: null
+    property real progress: 0
+    property bool bright: false
+
+    onPlaceChanged: plan()
+    onOrbitChanged: plan()
+    onMinElevationChanged: plan()
+    readonly property bool showIss: Plasmoid.configuration.showIss
+    onShowIssChanged: plan()
+
+    // Before a launch or a landing the widget opens some room in the panel, so that the rocket does
+    // not stand over the other icons, and closes it afterwards
+    readonly property bool opened: show.running || starship.waiting
+    // A short panel is probably full, so the rocket asks for less there and does not wait on the pad
+    readonly property real length: !panelItem ? 0 : Plasmoid.formFactor === PlasmaCore.Types.Vertical ? panelItem.height : panelItem.width
+    readonly property real mostRoom: Math.max(40, (length - 300) * 0.16) * Math.max(1, starship.size)
+    readonly property bool crowded: starship.fullRoom > 1.4 * mostRoom
+    readonly property real wantedRoom: Math.min(starship.fullRoom, mostRoom)
+    property real room: opened && panelItem !== null ? wantedRoom : 0
+    Behavior on room {
+        NumberAnimation { duration: 1200; easing.type: Easing.InOutQuad }
+    }
+    onRoomChanged: arrange()
+
+    // The ground is at the end of that room and the sky is the rest of the panel, on the longer side
+    function arrange() {
+        if (!panelItem) {
+            return;
+        }
+        const w = panelItem.width;
+        const h = panelItem.height;
+        const at = root.mapToItem(panelItem, 0, 0);
+        let sky = Qt.rect(0, 0, w, h);
+        // Not everything that it asked for has to be there, a full panel pushes it over the edge
+        const vertical = Plasmoid.formFactor === PlasmaCore.Types.Vertical;
+        const got = (vertical ? h - at.y : w - at.x);
+        starship.limit = room > wantedRoom * 0.98 ? Math.max(30, Math.min(wantedRoom, got)) : wantedRoom;
+        if (Plasmoid.formFactor === PlasmaCore.Types.Vertical) {
+            // Down to the very edge when the widget is the last one
+            const bottom = h - at.y - root.height < 16 ? h : at.y + root.height;
+            if (bottom > 3 * wantedRoom) {
+                sky = Qt.rect(0, 0, w, bottom);
+            }
+        } else {
+            const right = w - at.x - root.width < 16 ? w : at.x + root.width;
+            const left = at.x < 16 ? 0 : at.x;
+            starship.mirrored = at.x + root.width / 2 > w / 2;
+            sky = starship.mirrored ? Qt.rect(0, 0, right, h) : Qt.rect(left, 0, w - left, h);
+        }
+        starship.x = sky.x;
+        starship.y = sky.y;
+        starship.width = sky.width;
+        starship.height = sky.height;
+    }
+
+    // Starship and Falcon 9
+    readonly property bool showStarship: Plasmoid.configuration.showStarship
+    readonly property bool showFalcon: Plasmoid.configuration.showFalcon
+    readonly property bool skipStarlink: Plasmoid.configuration.skipStarlink
+    readonly property var flights: JSON.parse(Plasmoid.configuration.flights).filter(wanted)
+    onFlightsChanged: Qt.callLater(tick)
+
+    function wanted(flight) {
+        return flight.kind === "falcon" ? showFalcon && !(skipStarlink && /starlink/i.test(flight.name)) : showStarship;
+    }
+    // The flight that is about to start, or null
+    property var pad: null
+    // Animations waiting to be played
+    property var queue: []
+
+    function received(kind, text) {
+        const now = Date.now();
+        const fresh = Launches.simplify(kind, text);
+        const seen = JSON.parse(Plasmoid.configuration.seen);
+        queue = queue.concat(Launches.news(fresh.filter(wanted), seen, now).map(e => e.clip));
+        // The answer is only about one kind of rocket, the other flights stay as they are
+        const others = JSON.parse(Plasmoid.configuration.flights).filter(f => (f.kind ?? "starship") !== kind);
+        const kept = {};
+        others.filter(f => f.id in seen).forEach(f => kept[f.id] = seen[f.id]);
+        Plasmoid.configuration.seen = JSON.stringify(Object.assign(kept, Launches.remember(fresh)));
+        // First, so that the launch goes on from the pad
+        play();
+        Plasmoid.configuration.flights = JSON.stringify(others.concat(fresh).sort((a, b) => a.net - b.net));
+        Plasmoid.configuration[kind === "falcon" ? "falconTime" : "flightsTime"] = String(now);
+        tick();
+    }
+
+    // Plays the next animation, but not under a fullscreen window where nobody would see it
+    function play() {
+        if (queue.length === 0 || show.running || tasks.fullScreen || panelItem === null) {
+            return;
+        }
+        // From the pad the launch goes on without a break
+        const fromPad = starship.waiting && /(Launch|Rud)$/.test(queue[0]) && starship.falcon === queue[0].startsWith("falcon");
+        starship.act = queue[0];
+        queue = queue.slice(1);
+        starship.progress = fromPad ? 1.2 / starship.duration : 0;
+        opening.duration = fromPad ? 0 : 1300;
+        show.restart();
+    }
+
+    function startPreview(name) {
+        if (name === "iss") {
+            preview.restart();
+        } else {
+            queue = [name].concat(queue);
+            show.stop();
+            play();
+        }
+    }
+
+    readonly property string previewRequest: Plasmoid.configuration.preview
+    onPreviewRequestChanged: {
+        const [name, time] = previewRequest.split(":");
+        // Not the old one that is read at the start
+        if (Math.abs(Date.now() - Number(time)) < 5000) {
+            startPreview(name);
+        }
+    }
+
+    Timer {
+        property double nextTry: 0
+        interval: 30000
+        repeat: true
+        running: root.showStarship || root.showFalcon
+        triggeredOnStart: true
+        onTriggered: {
+            const now = Date.now();
+            if (now < nextTry) {
+                return;
+            }
+            const due = (kind, time) => now >= Launches.nextCheck(root.flights.filter(f => (f.kind ?? "starship") === kind), Number(time));
+            const kind = root.showStarship && due("starship", Plasmoid.configuration.flightsTime) ? "starship"
+                : root.showFalcon && due("falcon", Plasmoid.configuration.falconTime) ? "falcon" : "";
+            if (kind === "") {
+                return;
+            }
+            // Both kinds together stay under 15 questions an hour
+            nextTry = now + 4.5 * 60000;
+            const request = new XMLHttpRequest();
+            request.onreadystatechange = () => {
+                if (request.readyState !== XMLHttpRequest.DONE) {
+                    return;
+                }
+                if (request.status === 200) {
+                    root.received(kind, request.responseText);
+                } else {
+                    // No network yet, or too many questions from this address
+                    nextTry = Date.now() + (request.status === 0 ? 2 : 60) * 60000;
+                }
+            };
+            request.open("GET", Launches.url(kind, now));
+            request.send();
+        }
+    }
+
+    TaskManager.TasksModel {
+        id: tasks
+        property bool fullScreen: false
+        filterByScreen: true
+        screenGeometry: Plasmoid.containment.screenGeometry
+        filterByCurrentVirtualDesktop: true
+        filterMinimized: true
+        groupMode: TaskManager.TasksModel.GroupDisabled
+        function update() {
+            let found = false;
+            for (let row = 0; row < count && !found; ++row) {
+                found = data(makeModelIndex(row), TaskManager.AbstractTasksModel.IsFullScreen) === true;
+            }
+            fullScreen = found;
+        }
+        onCountChanged: update()
+        onDataChanged: update()
+        Component.onCompleted: update()
+        onFullScreenChanged: Qt.callLater(root.play)
+    }
+
+    function plan() {
+        const now = Date.now();
+        plannedAt = now;
+        // Elements older than two weeks are minutes off
+        const usable = Plasmoid.configuration.showIss && place && orbit && now - orbit.epoch < 14 * 86400000;
+        passes = usable ? Orbit.passes(orbit, place, now, 36, minElevation) : [];
+        tick();
+    }
+
+    function tick() {
+        const now = Date.now();
+        const standing = Launches.onPad(flights, now);
+        if (standing?.id !== pad?.id) {
+            pad = standing;
+        }
+        if (opened) {
+            arrange();
+        }
+        if (passes.length > 0 && passes[0].end < now) {
+            passes = passes.filter(p => p.end >= now);
+        }
+        if (now - plannedAt > 6 * 3600000) {
+            plan();
+            return;
+        }
+        const next = passes[0];
+        pass = next && next.start <= now && (next.visible || !Plasmoid.configuration.onlyVisible) ? next : null;
+        if (pass) {
+            progress = (now - pass.start) / (pass.end - pass.start);
+            bright = Orbit.view(orbit, place, now).visible;
+        }
+    }
+
+    Timer {
+        interval: root.pass ? 100 : 5000
+        repeat: true
+        running: true
+        onTriggered: root.tick()
+    }
+
+    // CelesTrak asks for no more than one download in two hours; twice a day is plenty
+    Timer {
+        property double nextTry: 0
+        interval: 60000
+        repeat: true
+        running: true
+        triggeredOnStart: true
+        onTriggered: {
+            const now = Date.now();
+            if (!root.showIss || now < nextTry || now - Number(Plasmoid.configuration.tleTime) < 12 * 3600000) {
+                return;
+            }
+            nextTry = now + 2 * 3600000;
+            const request = new XMLHttpRequest();
+            request.onreadystatechange = () => {
+                if (request.readyState !== XMLHttpRequest.DONE) {
+                    return;
+                }
+                if (request.status === 200 && Orbit.parse(request.responseText)) {
+                    Plasmoid.configuration.tle = request.responseText.trim();
+                    Plasmoid.configuration.tleTime = String(Date.now());
+                } else if (request.status === 0) {
+                    // No network yet
+                    nextTry = Date.now() + 2 * 60000;
+                }
+            };
+            request.open("GET", "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE");
+            request.send();
+        }
+    }
+
+    function when(ms) {
+        const date = new Date(ms);
+        const time = date.toLocaleTimeString(Qt.locale(), Locale.ShortFormat);
+        return date.toDateString() === new Date().toDateString() ? time
+            : i18nc("@info:tooltip weekday and time", "%1 %2", date.toLocaleDateString(Qt.locale(), "ddd"), time);
+    }
+
+    toolTipMainText: Plasmoid.title
+    function flightTime(flight) {
+        if (Launches.exact(flight)) {
+            return when(flight.net);
+        }
+        // The rest is in universal time, so that "January 31" does not become February
+        const date = new Date(flight.net + new Date(flight.net).getTimezoneOffset() * 60000);
+        return flight.precision === "Day" ? date.toLocaleDateString(Qt.locale(), Locale.ShortFormat)
+            : flight.precision === "Month" ? date.toLocaleDateString(Qt.locale(), "MMMM yyyy") : date.toLocaleDateString(Qt.locale(), "yyyy");
+    }
+
+    toolTipSubText: {
+        const lines = [];
+        if (showIss) {
+            lines.push(...issLines());
+        }
+        const flight = pad ?? Launches.next(flights);
+        if (flight) {
+            lines.push(pad ? i18n("%1 is on the pad, planned for %2", flight.name, flightTime(flight))
+                : i18nc("name of the flight: planned time", "%1: %2", flight.name, flightTime(flight)));
+        }
+        lines.push(i18n("Click for a preview"));
+        return lines.join("\n");
+    }
+
+    function issLines() {
+        if (!place) {
+            return [i18n("Set your location in the settings to see the ISS")];
+        }
+        if (passes.length === 0) {
+            return [Plasmoid.configuration.tle === "" ? i18n("Waiting for the orbit of the ISS")
+                : i18n("No ISS pass in the next day")];
+        }
+        const lines = [];
+        const now = passes[0].start <= Date.now();
+        lines.push(now ? i18n("The ISS is above you now, until %1", when(passes[0].end))
+            : i18n("Next ISS pass: %1, up to %2° high", when(passes[0].start), Math.round(passes[0].maxElevation)));
+        const seen = passes.find(p => p.visible);
+        if (seen) {
+            lines.push(seen === passes[0] ? i18n("You can see it if the sky is clear")
+                : i18n("Next one you can see: %1, up to %2° high", when(seen.start), Math.round(seen.maxElevation)));
+        }
+        return lines;
+    }
+    preferredRepresentation: compactRepresentation
+
+    // A hidden widget takes no room in the panel but keeps running; Plasma shows it in the edit mode
+    Plasmoid.status: inPanel && Plasmoid.configuration.hideIcon && !opened && room <= 0 ? PlasmaCore.Types.HiddenStatus : PlasmaCore.Types.ActiveStatus
+
+    compactRepresentation: MouseArea {
+        // Along the panel: the icon, or the room for the rocket
+        readonly property real smallest: Math.max(root.room, Plasmoid.configuration.hideIcon && root.room > 0 ? 0 : Kirigami.Units.iconSizes.small)
+        readonly property real largest: root.room > 0 ? smallest : Kirigami.Units.iconSizes.medium
+        Layout.minimumWidth: Plasmoid.formFactor === PlasmaCore.Types.Horizontal ? smallest : 0
+        Layout.minimumHeight: Plasmoid.formFactor === PlasmaCore.Types.Vertical ? smallest : 0
+        Layout.maximumWidth: Plasmoid.formFactor === PlasmaCore.Types.Horizontal ? largest : Infinity
+        Layout.maximumHeight: Plasmoid.formFactor === PlasmaCore.Types.Vertical ? largest : Infinity
+        property int shown: 0
+        // Another one with each click
+        onClicked: {
+            const all = (root.showIss ? ["iss"] : []).concat(root.showStarship ? ["starshipLaunch", "boosterCatch", "shipCatch"] : [])
+                .concat(root.showFalcon ? ["falconLaunch", "falconDrone", "falconLand"] : []);
+            if (all.length > 0) {
+                root.startPreview(all[shown++ % all.length]);
+            }
+        }
+        Iss {
+            anchors.centerIn: parent
+            width: Math.min(parent.width, parent.height, Kirigami.Units.iconSizes.medium)
+            height: width * 0.64
+            bright: root.pass !== null && root.bright
+            opacity: root.room > 0 ? 0 : 1
+        }
+    }
+    fullRepresentation: Item { }
+
+    NumberAnimation {
+        id: preview
+        target: flight
+        property: "previewProgress"
+        from: 0
+        to: 1
+        duration: 12000
+    }
+
+    // Draws over the whole panel but takes no mouse input
+    Item {
+        id: flight
+
+        property real previewProgress: 0
+        readonly property bool previewing: preview.running
+        readonly property real position: previewing ? previewProgress : root.progress
+        readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+        readonly property real thickness: vertical ? width : height
+        readonly property real length: vertical ? height : width
+        // A high pass goes through the middle, a low one nearer to the edge
+        readonly property real aside: {
+            if (previewing || !root.pass) {
+                return 0;
+            }
+            const side = vertical ? Math.sin(root.pass.azimuth * Math.PI / 180) : -Math.cos(root.pass.azimuth * Math.PI / 180);
+            return (side < 0 ? -1 : 1) * 0.2 * (1 - root.pass.maxElevation / 90);
+        }
+
+        parent: root.panelItem ?? root
+        anchors.fill: parent
+        z: Plasmoid.configuration.inFront ? 1000 : -1
+        visible: root.panelItem !== null && (previewing || root.pass !== null)
+        clip: true
+
+        Iss {
+            readonly property real along: flight.position * (flight.length + 2 * width) - width
+            width: Math.max(18, Math.min(56, flight.thickness * 0.34)) * Plasmoid.configuration.size / 100
+            height: width * 0.64
+            // The ISS always flies from the west to the east, so to the right; upwards in a vertical panel
+            x: (flight.vertical ? flight.width * (0.5 + flight.aside) : along) - width / 2
+            y: (flight.vertical ? flight.height - along : flight.height * (0.5 + flight.aside)) - height / 2
+            rotation: flight.vertical ? 0 : 90
+            bright: flight.previewing || root.bright
+        }
+    }
+
+    SequentialAnimation {
+        id: show
+        PauseAnimation { id: opening }
+        NumberAnimation {
+            target: starship
+            property: "progress"
+            to: 1
+            duration: starship.duration * 1000 * (1 - starship.progress)
+        }
+        onFinished: Qt.callLater(root.play)
+    }
+
+    Rocket {
+        id: starship
+        property real progress: 0
+        onProgressChanged: root.arrange()
+        // The rocket waits on the pad between the animations
+        readonly property bool waiting: !show.running && root.pad !== null && !root.crowded
+        parent: root.panelItem ?? root
+        // Its geometry is set by arrange(); it needs the thickness even before that
+        width: root.panelItem?.width ?? 0
+        height: root.panelItem?.height ?? 0
+        z: Plasmoid.configuration.inFront ? 1000 : -1
+        clip: true
+        // On the pad it shows up when the room is ready
+        opacity: waiting && root.room < root.wantedRoom * 0.98 ? 0 : 1
+        Behavior on opacity {
+            enabled: starship.waiting
+            NumberAnimation { duration: 900 }
+        }
+        visible: root.panelItem !== null && (show.running || waiting)
+        vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+        size: Plasmoid.configuration.starshipSize / 100
+        standing: waiting
+        falconStands: root.pad?.kind === "falcon"
+        t: waiting ? 0 : progress * duration
+    }
+
+    // Plasma has no API for drawing over a panel, so find the panel's own item among the parents:
+    // it is the nearest one that belongs to another plasmoid, the panel itself.
+    function findPanel() {
+        let item = root.parent;
+        while (item) {
+            if (item.plasmoid && item.plasmoid !== root.plasmoid) {
+                break;
+            }
+            item = item.parent;
+        }
+        panelItem = inPanel ? item : null;
+        return panelItem !== null;
+    }
+
+    Timer {
+        property int tries: 0
+        interval: 500
+        repeat: true
+        running: true
+        triggeredOnStart: true
+        onTriggered: {
+            if (root.findPanel() || ++tries > 20) {
+                stop();
+                root.play();
+            }
+        }
+    }
+
+    // The system tray is a containment of its own inside the panel: the only kind of plasmoid
+    // that has other widgets in it
+    function findTrays(item, found) {
+        if (item !== panelItem && item.plasmoid?.applets !== undefined) {
+            found.push(item);
+            return found;
+        }
+        for (const child of item.children) {
+            findTrays(child, found);
+        }
+        return found;
+    }
+
+    Timer {
+        property int tries: 0
+        interval: 3000
+        repeat: true
+        triggeredOnStart: true
+        running: root.panelItem !== null && root.weatherControl === null && Plasmoid.configuration.placeFromWeather && tries < 20
+        onTriggered: {
+            ++tries;
+            for (const containment of [root.panelItem, ...root.findTrays(root.panelItem, [])]) {
+                for (const applet of containment.plasmoid.applets ?? []) {
+                    if (applet?.pluginName === "org.kde.plasma.weather") {
+                        const item = containment.itemFor?.(applet);
+                        root.weatherControl = Array.from(item?.data ?? []).find(o => String(o).startsWith("ForecastControl")) ?? null;
+                    }
+                }
+            }
+        }
+    }
+}
