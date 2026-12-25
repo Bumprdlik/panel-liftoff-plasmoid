@@ -10,6 +10,7 @@ import org.kde.taskmanager as TaskManager
 import "orbit.js" as Orbit
 import "place.js" as Place
 import "launches.js" as Launches
+import "shared.js" as Shared
 
 PlasmoidItem {
     id: root
@@ -107,9 +108,18 @@ PlasmoidItem {
     // Animations waiting to be played
     property var queue: []
 
-    function received(kind, text) {
+    // Takes over what this or another widget has downloaded
+    function takeAnswers() {
+        for (const kind of (showStarship ? ["starship"] : []).concat(showFalcon ? ["falcon"] : [])) {
+            const answer = Shared.launches.answers[kind];
+            if (answer && answer.time > Number(Plasmoid.configuration[kind === "falcon" ? "falconTime" : "flightsTime"])) {
+                received(kind, answer.flights, answer.time);
+            }
+        }
+    }
+
+    function received(kind, fresh, time) {
         const now = Date.now();
-        const fresh = Launches.simplify(kind, text);
         const seen = JSON.parse(Plasmoid.configuration.seen);
         queue = queue.concat(Launches.news(fresh.filter(wanted), seen, now).map(e => e.clip));
         // The answer is only about one kind of rocket, the other flights stay as they are
@@ -120,7 +130,7 @@ PlasmoidItem {
         // First, so that the launch goes on from the pad
         play();
         Plasmoid.configuration.flights = JSON.stringify(others.concat(fresh).sort((a, b) => a.net - b.net));
-        Plasmoid.configuration[kind === "falcon" ? "falconTime" : "flightsTime"] = String(now);
+        Plasmoid.configuration[kind === "falcon" ? "falconTime" : "flightsTime"] = String(time);
         tick();
     }
 
@@ -130,10 +140,13 @@ PlasmoidItem {
             return;
         }
         // From the pad the launch goes on without a break
-        const fromPad = starship.waiting && /(Launch|Rud)$/.test(queue[0]) && starship.falcon === queue[0].startsWith("falcon");
-        starship.act = queue[0];
+        // "name@8" starts at the 8th second
+        const [act, from] = queue[0].split("@");
+        const fromPad = starship.waiting && !from && /(Launch|Rud|Fail|Break)$/.test(act) && starship.falcon === act.startsWith("falcon");
+        starship.act = act;
+        starship.start = Number(from ?? 0);
         queue = queue.slice(1);
-        starship.progress = fromPad ? 1.2 / starship.duration : 0;
+        starship.progress = (fromPad ? 1.2 : starship.start) / starship.duration;
         opening.duration = fromPad ? 0 : 1300;
         show.restart();
     }
@@ -158,37 +171,49 @@ PlasmoidItem {
     }
 
     Timer {
-        property double nextTry: 0
         interval: 30000
         repeat: true
         running: root.showStarship || root.showFalcon
         triggeredOnStart: true
         onTriggered: {
+            root.takeAnswers();
             const now = Date.now();
-            if (now < nextTry) {
+            const shared = Shared.launches;
+            if (now < shared.nextTry) {
                 return;
             }
-            const due = (kind, time) => now >= Launches.nextCheck(root.flights.filter(f => (f.kind ?? "starship") === kind), Number(time));
+            const due = (kind, time) => now >= Launches.nextCheck(root.flights.filter(f => (f.kind ?? "starship") === kind), Number(time), Shared.jitter);
             const kind = root.showStarship && due("starship", Plasmoid.configuration.flightsTime) ? "starship"
                 : root.showFalcon && due("falcon", Plasmoid.configuration.falconTime) ? "falcon" : "";
             if (kind === "") {
                 return;
             }
             // Both kinds together stay under 15 questions an hour
-            nextTry = now + 4.5 * 60000;
+            shared.nextTry = now + 4.5 * 60000;
+            // While it waits for one flight, it asks only about that one; the whole list comes every 6 hours
+            const last = shared.answers[kind];
+            const one = last && now - last.fullTime < 6 * 3600000 ? Launches.awaited(last.flights, now) : null;
             const request = new XMLHttpRequest();
             request.onreadystatechange = () => {
                 if (request.readyState !== XMLHttpRequest.DONE) {
                     return;
                 }
                 if (request.status === 200) {
-                    root.received(kind, request.responseText);
+                    const fresh = Launches.simplify(kind, request.responseText);
+                    shared.answers[kind] = one
+                        ? { time: Date.now(), fullTime: last.fullTime, flights: last.flights.map(f => fresh.find(g => g.id === f.id) ?? f) }
+                        : { time: Date.now(), fullTime: Date.now(), flights: fresh };
+                    root.takeAnswers();
                 } else {
-                    // No network yet, or too many questions from this address
-                    nextTry = Date.now() + (request.status === 0 ? 2 : 60) * 60000;
+                    // No network yet, or too many questions from this address; that says when to come back
+                    const pause = Number(request.getResponseHeader("Retry-After")) || 3600;
+                    shared.nextTry = Date.now() + (request.status === 0 ? 120 : Math.max(300, Math.min(7200, pause)) + 60 * Shared.jitter) * 1000;
+                    if (last) {
+                        last.fullTime = 0;
+                    }
                 }
             };
-            request.open("GET", Launches.url(kind, now));
+            request.open("GET", Launches.url(kind, now, one));
             request.send();
         }
     }
@@ -256,28 +281,34 @@ PlasmoidItem {
 
     // CelesTrak asks for no more than one download in two hours; twice a day is plenty
     Timer {
-        property double nextTry: 0
         interval: 60000
         repeat: true
         running: true
         triggeredOnStart: true
         onTriggered: {
             const now = Date.now();
-            if (!root.showIss || now < nextTry || now - Number(Plasmoid.configuration.tleTime) < 12 * 3600000) {
+            const shared = Shared.orbit;
+            if (root.showIss && shared.time > Number(Plasmoid.configuration.tleTime)) {
+                Plasmoid.configuration.tle = shared.text;
+                Plasmoid.configuration.tleTime = String(shared.time);
+            }
+            if (!root.showIss || now < shared.nextTry || now - Number(Plasmoid.configuration.tleTime) < 12 * 3600000) {
                 return;
             }
-            nextTry = now + 2 * 3600000;
+            shared.nextTry = now + 2 * 3600000;
             const request = new XMLHttpRequest();
             request.onreadystatechange = () => {
                 if (request.readyState !== XMLHttpRequest.DONE) {
                     return;
                 }
                 if (request.status === 200 && Orbit.parse(request.responseText)) {
-                    Plasmoid.configuration.tle = request.responseText.trim();
-                    Plasmoid.configuration.tleTime = String(Date.now());
+                    shared.text = request.responseText.trim();
+                    shared.time = Date.now();
+                    Plasmoid.configuration.tle = shared.text;
+                    Plasmoid.configuration.tleTime = String(shared.time);
                 } else if (request.status === 0) {
                     // No network yet
-                    nextTry = Date.now() + 2 * 60000;
+                    shared.nextTry = Date.now() + 2 * 60000;
                 }
             };
             request.open("GET", "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE");
@@ -429,6 +460,7 @@ PlasmoidItem {
     Rocket {
         id: starship
         property real progress: 0
+        property real start: 0
         onProgressChanged: root.arrange()
         // The rocket waits on the pad between the animations
         readonly property bool waiting: !show.running && root.pad !== null && !root.crowded

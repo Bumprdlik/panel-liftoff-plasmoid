@@ -9,19 +9,22 @@ import QtQuick.Shapes
 Item {
     id: scene
 
-    // "starship" or "falcon" followed by "Launch" or "Rud" (explosion on the pad),
+    // "starship" or "falcon" followed by "Launch", "Rud" (explosion on the pad), "Break" (on the way
+    // up) or "Fail" (the upper stage after the separation),
     // "booster" or "ship" followed by "Catch", "Splash" or "Loss",
     // "falcon" followed by "Drone" (drone ship), "Land", "Splash" or "Loss"
     property string act: "starshipLaunch"
     // Seconds from the start of the animation
     property real t: 0
-    readonly property real duration: act.endsWith("Launch") ? 21 : act.endsWith("Rud") ? 17 : act === "falconLoss" ? 26 : 24
+    readonly property real duration: act.endsWith("Launch") || broken ? 21 : failed ? 25 : act.endsWith("Rud") ? 17 : act === "falconLoss" ? 26 : 24
     // In a horizontal panel the rocket flies to the right, or to the left when mirrored
     property bool vertical: true
     property bool mirrored: false
     property real size: 1
 
-    readonly property bool launching: act.endsWith("Launch") && !standing
+    readonly property bool broken: act.endsWith("Break")
+    readonly property bool failed: act.endsWith("Fail")
+    readonly property bool launching: (act.endsWith("Launch") || broken || failed) && !standing
     // Only stands on the pad and waits
     property bool standing: false
     property bool falconStands: false
@@ -35,7 +38,7 @@ Item {
     readonly property bool landing: !launching && !standing && !rud
 
     // When it blows up. A lost Falcon first falls over on the deck.
-    readonly property real boom: rud ? 4 : act === "falconLoss" ? 16.9 : lost ? 15 : Infinity
+    readonly property real boom: standing ? Infinity : rud ? 4 : broken ? 12 : failed ? 16.6 : act === "falconLoss" ? 16.9 : lost ? 15 : Infinity
     readonly property real blown: Math.max(0, t - boom)
     readonly property real toppled: act === "falconLoss" ? 54 * Math.max(0, Math.min(1.1, (t - 14.9) / 2)) ** 2 : 0
 
@@ -64,6 +67,8 @@ Item {
     readonly property real partSpeed: acceleration * 9.5
     readonly property real rise: Math.max(0, t - 5.5)
     readonly property real apart: Math.max(0, t - 15)
+    // Where the engines of the exploding part are at that moment
+    readonly property real blownAt: broken ? 14 + acceleration * 6.5 * 6.5 / 2 : 14 + partHeight + partSpeed * 1.6 + boosterLength + 0.9 * acceleration * 1.6 * 1.6
     readonly property real climb: launching ? 14 + (apart > 0 ? partHeight + partSpeed * apart : acceleration * rise * rise / 2) : 14
 
     // Flight down: from 2 s it falls at a steady speed, held back by the air. The engines start as
@@ -427,7 +432,7 @@ Item {
             // Next to the fire everything else looks dark
             Rectangle {
                 anchors.fill: parent
-                visible: scene.blown > 0
+                visible: scene.blown > 0 && !scene.launching
                 opacity: scene.ramp(scene.boom, scene.boom + 0.2) * (1 - scene.ramp(scene.boom + 2.2, scene.boom + 6.5))
                 gradient: Gradient {
                     GradientStop { position: 0; color: "#00201008" }
@@ -507,7 +512,7 @@ Item {
 
             // Going up
             Item {
-                visible: !scene.landing && scene.blown === 0
+                visible: !scene.landing && (scene.blown === 0 || scene.failed)
                 Item {
                     id: upBooster
                     property real flame
@@ -523,6 +528,7 @@ Item {
                     flame: !scene.launching ? 0 : scene.t < 15 ? scene.ramp(4, 5.2) * (0.8 + 0.4 * scene.ramp(5.5, 9)) : 0.55 * scene.ramp(17, 17.6) * (1 - scene.ramp(18.6, 19.6))
                 }
                 Item {
+                    visible: scene.blown < 0.12
                     x: 50
                     y: scene.tall - scene.climb - scene.boosterLength - 0.9 * scene.acceleration * scene.apart * scene.apart
                     Ship { y: -height; visible: !scene.falcon; flame: scene.launching ? 0.75 * scene.ramp(14.7, 15.3) : 0 }
@@ -624,10 +630,11 @@ Item {
                 model: scene.boom < Infinity ? 16 : 0
                 age: scene.blown
                 force: scene.rud ? 1 : 0.7
-                from: Qt.point(56, scene.tall - (scene.rud ? 112 : 44))
+                from: Qt.point(56, scene.tall - (scene.launching ? scene.blownAt + 40 : scene.rud ? 112 : 44))
                 floor: scene.tall - (scene.rud ? 9 : 12)
             }
             Blast {
+                visible: !scene.launching && age > 0
                 readonly property real floor: scene.rud ? 8 : scene.onDrone ? 23 : 11
                 readonly property real tilt: down.rotation * Math.PI / 180
                 x: -stage.x
@@ -641,6 +648,20 @@ Item {
                 tip: scene.rud ? Qt.point(-16, scene.falcon ? 108 : 128)
                     : Qt.point(-16 + 38 * Math.sin(tilt), 8 + 38 * Math.cos(tilt))
             }
+            // The same in the air; what is left of the speed carries it on for a while
+            Blast {
+                visible: scene.launching && age > 0
+                x: -stage.x
+                y: scene.tall - scene.blownAt - 50 * (1 - Math.exp(-age)) + 60 - height
+                width: scene.wide
+                height: 380
+                age: scene.launching ? scene.blown : 0
+                groundAt: 1000
+                power: scene.broken ? 1.05 : 0.75
+                base: Qt.point(-16, 60)
+                tip: Qt.point(-16, scene.broken ? 178 : 112)
+            }
+
             // The sea
             Item {
                 anchors.bottom: parent.bottom

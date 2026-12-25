@@ -58,11 +58,15 @@ KCM.SimpleKCM {
                     { name: "shipSplash", text: i18nc("@item:inlistbox", "Starship ship splashdown") },
                     { name: "boosterLoss", text: i18nc("@item:inlistbox", "Starship failed landing") },
                     { name: "starshipRud", text: i18nc("@item:inlistbox", "Starship RUD on the pad") },
+                    { name: "starshipBreak", text: i18nc("@item:inlistbox", "Starship RUD in flight") },
+                    { name: "starshipFail", text: i18nc("@item:inlistbox", "Starship RUD after the separation") },
                     { name: "falconLaunch", text: i18nc("@item:inlistbox", "Falcon 9 launch") },
                     { name: "falconDrone", text: i18nc("@item:inlistbox", "Falcon 9 landing at sea") },
                     { name: "falconLand", text: i18nc("@item:inlistbox", "Falcon 9 landing on land") },
                     { name: "falconLoss", text: i18nc("@item:inlistbox", "Falcon 9 failed landing") },
-                    { name: "falconRud", text: i18nc("@item:inlistbox", "Falcon 9 RUD on the pad") }
+                    { name: "falconRud", text: i18nc("@item:inlistbox", "Falcon 9 RUD on the pad") },
+                    { name: "falconBreak", text: i18nc("@item:inlistbox", "Falcon 9 RUD in flight") },
+                    { name: "falconFail", text: i18nc("@item:inlistbox", "Falcon 9 RUD after the separation") }
                 ]
             }
             QtControls.Button {

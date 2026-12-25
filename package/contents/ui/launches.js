@@ -5,7 +5,11 @@
 
 const HOUR = 3600000;
 
-function url(kind, now) {
+// With an id only that flight, which is a much shorter answer
+function url(kind, now, id) {
+    if (id) {
+        return "https://ll.thespacedevs.com/2.3.0/launches/" + id + "/?mode=detailed";
+    }
     // Flights of the last days are needed for the results of the landings. Falcons fly every other
     // day and their boosters land in ten minutes.
     const falcon = kind === "falcon";
@@ -37,7 +41,8 @@ function lostOnPad(r) {
 
 // Keeps only what the widget needs, the answers are long
 function simplify(kind, text) {
-    const results = JSON.parse(text).results;
+    const answer = JSON.parse(text);
+    const results = answer.results ?? [answer];
     const falcon = kind === "falcon";
     return results.filter(r => falcon || /^Starship \|/.test(r.name)).map(r => {
         const flight = /Flight \d+/.exec(r.name);
@@ -50,6 +55,7 @@ function simplify(kind, text) {
             precision: r.net_precision ? r.net_precision.name : "",
             // 3 success, 4 failure, 6 in flight, 7 partial failure, 9 payload deployed
             flown: [3, 4, 6, 7, 9].includes(r.status.id),
+            failed: r.status.id === 4,
             // 1 go, 5 hold
             ready: r.status.id === 1 || r.status.id === 5,
             booster: landing(r.rocket ? r.rocket.launcher_stage : null),
@@ -62,9 +68,22 @@ function exact(flight) {
     return ["Second", "Minute", "Hour"].includes(flight.precision);
 }
 
+// How a failed flight ended: "Break" = the whole rocket on the way up, like CRS-7, "Fail" = the upper
+// stage after the separation, like Starship 7. Empty when it is no failure, or when both parts were
+// lost only on the way down, like Starship 9; the landings show that.
+function lostInFlight(flight) {
+    if (!flight.failed || flight.lostOnPad) {
+        return "";
+    }
+    if (isFalcon(flight)) {
+        return flight.booster.success === true || flight.booster.none ? "Fail" : "Break";
+    }
+    return flight.booster.success === true ? "Fail" : flight.booster.success === false && flight.ship.success === false ? "" : "Break";
+}
+
 // What is already known about a flight, one letter for each thing
 function state(flight) {
-    return (flight.flown ? "L" : "") + (flight.flown && flight.booster.success !== null ? "B" : "")
+    return (flight.flown ? "L" : "") + (lostInFlight(flight) ? "F" : "") + (flight.flown && flight.booster.success !== null ? "B" : "")
         + (flight.flown && flight.ship.success !== null ? "S" : "");
 }
 
@@ -84,19 +103,24 @@ function clip(part, prefix) {
 function news(flights, seen, now) {
     const events = [];
     for (const flight of flights) {
-        const before = flight.id in seen ? seen[flight.id] : now - flight.net < 24 * HOUR ? "" : "LBS";
+        const before = flight.id in seen ? seen[flight.id] : now - flight.net < 24 * HOUR ? "" : "LFBS";
         const known = state(flight);
         const isNew = letter => known.includes(letter) && !before.includes(letter);
+        const rocket = isFalcon(flight) ? "falcon" : "starship";
+        const lost = lostInFlight(flight);
         if (isNew("L")) {
-            events.push({ clip: (isFalcon(flight) ? "falcon" : "starship") + (flight.lostOnPad ? "Rud" : "Launch"), name: flight.name });
+            events.push({ clip: rocket + (flight.lostOnPad ? "Rud" : lost || "Launch"), name: flight.name });
+        } else if (isNew("F") && !(lost === "Fail" && before.includes("S"))) {
+            // The launch has been played already, so only the end of it
+            events.push({ clip: rocket + lost + "@" + (lost === "Fail" ? 13 : 8), name: flight.name });
         }
-        if (flight.lostOnPad) {
+        if (flight.lostOnPad || lost === "Break") {
             continue;
         }
         if (isNew("B")) {
             events.push({ clip: clip(flight.booster, isFalcon(flight) ? "falcon" : "booster"), name: flight.name });
         }
-        if (isNew("S")) {
+        if (isNew("S") && !lost) {
             events.push({ clip: clip(flight.ship, "ship"), name: flight.name });
         }
     }
@@ -115,9 +139,20 @@ function waiting(part) {
     return part.success === null && !part.none;
 }
 
-// When to ask again. The service allows 15 questions an hour without an account.
-function nextCheck(flights, now) {
-    let wait = 12 * HOUR;
+// The only flight that something is expected from now, or null when there is none or more of them
+function awaited(flights, now) {
+    const active = flights.filter(f => {
+        const since = now - f.net;
+        return f.flown ? !f.lostOnPad && (waiting(f.booster) || waiting(f.ship)) && since < (isFalcon(f) ? 30 : 96) * HOUR
+            : exact(f) && since > -1.2 * HOUR && since < 3 * HOUR;
+    });
+    return active.length === 1 ? active[0].id : null;
+}
+
+// When to ask again. The service allows 15 questions an hour without an account. The jitter (0 to 1)
+// is different on each computer, so that they do not all ask in the same second after a launch.
+function nextCheck(flights, now, jitter = 0) {
+    let wait = (12 - 2 * jitter) * HOUR;
     for (const flight of flights) {
         const since = now - flight.net;
         if (!flight.flown) {
@@ -125,9 +160,9 @@ function nextCheck(flights, now) {
                 continue;
             }
             if (since < -HOUR) {
-                wait = Math.min(wait, 6 * HOUR, -since - HOUR + 60000);
+                wait = Math.min(wait, (6 - jitter) * HOUR, -since - HOUR + (1 + 9 * jitter) * 60000);
             } else if (since < 0) {
-                wait = Math.min(wait, 10 * 60000, -since + 90000);
+                wait = Math.min(wait, 10 * 60000, -since + (1.5 + 2 * jitter) * 60000);
             } else {
                 wait = Math.min(wait, since < 3 * HOUR ? 5 * 60000 : HOUR);
             }

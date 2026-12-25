@@ -9,7 +9,7 @@ layout(std140, binding = 0) uniform buf {
     float qt_Opacity;
     // Seconds since the first flash
     float age;
-    // When the fuel on the ground goes off
+    // When the fuel on the ground goes off; never (1000) for an explosion in the air
     float groundAt;
     // 1 = the whole rocket on the pad, less for an almost empty one
     float power;
@@ -96,7 +96,7 @@ void puff(int i, out vec2 c, out float r, out float heat, out float thick)
         // The first ball. It starts at the top and runs down along the tanks.
         float along = float(i) / float(BALL - 1);
         along = 1.0 - along * along;
-        a = max(0.0, age - (1.0 - along) * groundAt * 0.9 - 0.1 * v);
+        a = max(0.0, age - (1.0 - along) * (groundAt > 100.0 ? 0.5 : groundAt) * 0.9 - 0.1 * v);
         float burst = 1.0 - exp(-a / 0.42);
         float turn = 6.2832 * fract(float(i) * 0.618034);
         r = power * (7.0 + 20.0 * burst + 2.6 * a);
@@ -170,9 +170,11 @@ void main()
 
     // The flash and the glow around the fire only add light
     float far = length(p - lamp);
+    // Fades out before the edges of the picture
+    float near = 1.0 - smoothstep(50.0, 115.0, far);
     float flash = exp(-age * 5.0) * smoothstep(0.0, 0.04, age) + 0.6 * second * second * second;
-    color += vec3(1.0, 0.55, 0.22) * 0.55 * power * shine * exp(-far / 55.0) * (0.35 + 0.65 * clear);
-    color += vec3(1.0, 0.93, 0.80) * 1.5 * power * flash * exp(-far * far / 1800.0);
+    color += vec3(1.0, 0.55, 0.22) * 0.55 * power * shine * exp(-far / 55.0) * near * (0.35 + 0.65 * clear);
+    color += vec3(1.0, 0.93, 0.80) * 1.5 * power * flash * exp(-far * far / 1800.0) * near;
     float cover = 1.0 - clear;
     color = min(color, 1.0);
     fragColor = vec4(color, max(cover, 0.6 * max(color.r, max(color.g, color.b)) * (1.0 - cover))) * qt_Opacity;
