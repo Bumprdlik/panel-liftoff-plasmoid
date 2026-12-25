@@ -9,14 +9,15 @@ import QtQuick.Shapes
 Item {
     id: scene
 
-    // "starship", "falcon", "heavy", "glenn" or "sls" followed by "Launch", "Rud" (explosion on the pad),
+    // "starship", "falcon", "heavy", "glenn", "sls" or "electron" followed by "Launch", "Rud" (explosion on the pad),
     // "Break" (on the way up) or "Fail" (the upper stage after the separation),
     // "booster" or "ship" (of Starship) followed by "Catch", "Splash" or "Loss",
-    // "falcon" or "glenn" followed by "Drone" (drone ship), "Splash" or "Loss", "falconLand", "heavySides"
+    // "falcon" or "glenn" followed by "Drone" (drone ship), "Splash" or "Loss", "falconLand", "heavySides",
+    // "electron" followed by "Heli", "Drop" or "Splash", see Recovery.qml
     property string act: "starshipLaunch"
     // Seconds from the start of the animation
     property real t: 0
-    readonly property real duration: act.endsWith("Launch") ? partAt + 6 : broken ? boom + 9 : failed ? partAt + 10 : act.endsWith("Rud") ? 17 : deckLoss ? 26 : 24
+    readonly property real duration: act.endsWith("Launch") ? partAt + 6 : broken ? boom + 9 : failed ? partAt + 10 : act.endsWith("Rud") ? 17 : deckLoss || recovering ? 26 : 24
     // In a horizontal panel the rocket flies to the right, or to the left when mirrored
     property bool vertical: true
     property bool mirrored: false
@@ -28,7 +29,7 @@ Item {
     // Only stands on the pad and waits
     property bool standing: false
     property string padKind: "starship"
-    readonly property string kind: standing ? padKind : /^(falcon|heavy|glenn|sls)/.exec(act)?.[0] ?? "starship"
+    readonly property string kind: standing ? padKind : /^(falcon|heavy|glenn|sls|electron)/.exec(act)?.[0] ?? "starship"
     readonly property bool starship: kind === "starship"
     // Heights in units of 0.84 m: the first stage, the rest, and the room along the panel; the power
     // of an explosion on the pad and when the fuel on the ground goes off
@@ -37,7 +38,8 @@ Item {
         falcon: { first: 56.5, upper: 26.8, need: 150, power: 0.68, groundAt: 1.1 },
         heavy: { first: 56.5, upper: 26.8, need: 150, power: 0.85, groundAt: 0.9 },
         glenn: { first: 68, upper: 48.6, need: 180, power: 0.95, groundAt: 0.8 },
-        sls: { first: 90.7, upper: 27.8, need: 180, power: 1.1, groundAt: 0.5 }
+        sls: { first: 90.7, upper: 27.8, need: 180, power: 1.1, groundAt: 0.5 },
+        electron: { first: 14.4, upper: 7, need: recovering ? 168 : 110, power: 0.3, groundAt: 0.7 }
     })[kind]
     // When the side boosters come off and when the stages part
     readonly property bool sided: kind === "heavy" || kind === "sls"
@@ -49,6 +51,8 @@ Item {
     readonly property bool onDrone: landing && (act.endsWith("Drone") || deckLoss)
     readonly property bool twins: landing && act === "heavySides"
     readonly property bool onLand: landing && (act === "falconLand" || twins)
+    // Under a parachute. The camera is closer there, or there would be nothing to see.
+    readonly property bool recovering: landing && kind === "electron"
     readonly property bool isShip: act.startsWith("ship")
     readonly property bool caught: act.endsWith("Catch")
     readonly property bool lost: act.endsWith("Loss")
@@ -62,7 +66,7 @@ Item {
     // The scene is drawn upright, 120 units wide, and then scaled and turned
     // A thin panel is filled, a thick one only partly.
     readonly property real thickness: vertical ? width : height
-    readonly property real fullUnit: Math.max(0.1, Math.min(thickness / 116, Math.max(thickness * 0.58, Math.min(thickness, 56)) / 120 * size))
+    readonly property real fullUnit: Math.max(0.1, Math.min(thickness / 116, Math.max(thickness * 0.58, Math.min(thickness, 56)) / 120 * size)) * (recovering ? 2.2 : 1)
     // Smaller when there is not enough room along the panel
     property real limit: Infinity
     readonly property real unit: Math.max(0.1, Math.min(fullUnit, limit / spec.need))
@@ -219,8 +223,8 @@ Item {
             anchors.top: parent.bottom
             power: first.flame
             // Kerosene, methane, or hydrogen, which hardly shows
-            wide: scene.kind === "glenn" ? 0.72 : scene.kind === "sls" ? 0.75 : 0.44
-            reach: scene.kind === "glenn" ? 44 : scene.kind === "sls" ? 20 : 34
+            wide: scene.kind === "glenn" ? 0.72 : scene.kind === "sls" ? 0.75 : scene.kind === "electron" ? 0.2 : 0.44
+            reach: scene.kind === "glenn" ? 44 : scene.kind === "sls" ? 20 : scene.kind === "electron" ? 15 : 34
             hot: scene.kind === "glenn" ? "#f6e6ff" : scene.kind === "sls" ? "#fff0dc" : "#ffd9a0"
             middle: scene.kind === "glenn" ? "#d8bc8cff" : scene.kind === "sls" ? "#90b8c8ff" : "#e0ff9a4a"
             end: scene.kind === "glenn" ? "#006a60ff" : scene.kind === "sls" ? "#0090b0ff" : "#00c05030"
@@ -244,6 +248,11 @@ Item {
             active: scene.kind === "sls"
             sourceComponent: Parts.SlsCore { }
         }
+        Loader {
+            x: 4.9
+            active: scene.kind === "electron"
+            sourceComponent: Parts.ElectronFirst { }
+        }
     }
 
     // What flies on after the separation
@@ -256,8 +265,8 @@ Item {
             visible: !scene.starship && power > 0
             anchors.top: parent.bottom
             power: upper.flame
-            wide: scene.kind === "glenn" ? 0.6 : 0.4
-            reach: 34
+            wide: scene.kind === "glenn" ? 0.6 : scene.kind === "electron" ? 0.17 : 0.4
+            reach: scene.kind === "electron" ? 12 : 34
             middle: scene.kind === "glenn" || scene.kind === "sls" ? "#a0a8c8ff" : "#e0ff9a4a"
             end: scene.kind === "glenn" || scene.kind === "sls" ? "#0080a0ff" : "#00c05030"
         }
@@ -279,6 +288,11 @@ Item {
             x: 1
             active: scene.kind === "sls"
             sourceComponent: Parts.SlsUpper { }
+        }
+        Loader {
+            x: 4.9
+            active: scene.kind === "electron"
+            sourceComponent: Parts.ElectronSecond { }
         }
     }
 
@@ -354,7 +368,7 @@ Item {
         readonly property real time: scene.t - late
         function r(a, b) { return scene.ramp(a, b, time); }
         readonly property real length: scene.isShip ? 62 : scene.firstLength
-        visible: scene.landing
+        visible: scene.landing && !scene.recovering
         // Comes from the side and slides to its place at the end. The boosters lean on the air
         // and glide on it.
         x: 50 + shift + from * ((scene.starship ? 24 : 14) * (1 - r(12.2, 14.4)) + (scene.isShip ? 0 : 12 * (1 - Math.min(1, time / 12))))
@@ -684,6 +698,21 @@ Item {
                 steel: "#59636d"
                 arms: [[86, 10], [98, 12], [109, 12]]
             }
+            // The pad of Electron is as small as the rocket
+            Gantry {
+                visible: scene.kind === "electron" && !scene.landing
+                x: 58; y: parent.height - tall - 9
+                transformOrigin: Item.BottomLeft
+                scale: 0.3
+                tall: 74
+                arms: [[34, 4], [60, 4]]
+            }
+            Rectangle {
+                visible: scene.kind === "electron" && !scene.landing
+                x: 52; y: parent.height - 14; width: 8; height: 1.6; color: "#2b3947"
+                Rectangle { x: 0.8; y: 1; width: 1.2; height: 5; color: "#2b3947" }
+                Rectangle { x: 6; y: 1; width: 1.2; height: 5; color: "#2b3947" }
+            }
 
             // Launch mount
             Rectangle {
@@ -693,7 +722,7 @@ Item {
             Rectangle {
                 x: 42; y: parent.height - 14; width: 28; height: 4; color: "#2b3947"
                 opacity: tower.opacity
-                visible: !scene.landing
+                visible: !scene.landing && scene.kind !== "electron"
                 Rectangle { x: 2; y: 4; width: 3; height: 10; color: "#2b3947" }
                 Rectangle { x: 23; y: 4; width: 3; height: 10; color: "#2b3947" }
             }
@@ -750,7 +779,7 @@ Item {
                     visible: opacity > 0
                 }
             }
-            Smoke { x: 56; y: parent.height; age: scene.launching ? scene.t - 4.2 : 0; scale: scene.kind === "sls" ? 1.7 : scene.kind === "heavy" ? 1.25 : 1 }
+            Smoke { x: 56; y: parent.height; age: scene.launching ? scene.t - 4.2 : 0; scale: scene.kind === "sls" ? 1.7 : scene.kind === "heavy" ? 1.25 : scene.kind === "electron" ? 0.4 : 1 }
 
             // Rapid unscheduled disassembly: starts in the upper stage and takes the rest with it.
             // Falcon loses the fairing last, like Amos 6; Starship is gone at once, like Ship 36.
@@ -823,6 +852,13 @@ Item {
                 width: parent.width; height: parent.height
                 sourceComponent: Item { Lander { shift: 25; from: 1; late: 0.7 } }
             }
+            Loader {
+                id: recovery
+                // In the middle; there is no tower next to it
+                x: 72; y: parent.height - 15
+                active: scene.recovering
+                sourceComponent: Recovery { act: scene.act; t: scene.t; from: scene.tall + 10; edge: scene.wide / 2 }
+            }
 
             Arm {
                 x: tower.x
@@ -833,7 +869,7 @@ Item {
             Debris {
                 model: scene.boom < Infinity ? 16 : 0
                 age: scene.blown
-                force: scene.rud ? 1 : 0.7
+                force: (scene.rud ? 1 : 0.7) * (scene.kind === "electron" ? 0.45 : 1)
                 from: Qt.point(56, scene.tall - (scene.launching ? scene.blownAt + 40 : scene.rud ? (scene.starship ? 112 : 20 + scene.spec.first) : scene.starship ? 44 : 38))
                 floor: scene.tall - (scene.rud ? 9 : 12)
             }
@@ -857,14 +893,16 @@ Item {
             Blast {
                 visible: scene.launching && age > 0
                 x: -stage.x
-                y: scene.tall - scene.blownAt - 50 * (1 - Math.exp(-age)) + 60 - height
+                y: scene.tall - scene.blownAt - 50 * (1 - Math.exp(-age)) + under - height
                 width: scene.wide
-                height: 380
+                height: 320 + under
+                // Room for the glow below
+                readonly property real under: 160
                 age: scene.launching ? scene.blown : 0
                 groundAt: 1000
                 power: scene.spec.power * (scene.broken ? 0.95 : 0.68)
-                base: Qt.point(-16, 60)
-                tip: Qt.point(-16, 60 + (scene.broken ? scene.spec.first + 0.5 * scene.spec.upper : 0.85 * scene.spec.upper))
+                base: Qt.point(-16, under)
+                tip: Qt.point(-16, under + (scene.broken ? scene.spec.first + 0.5 * scene.spec.upper : 0.85 * scene.spec.upper))
             }
 
             // The sea
@@ -904,14 +942,15 @@ Item {
                 }
                 // Drops
                 Repeater {
-                    model: scene.act.endsWith("Splash") ? 18 : 0
+                    model: scene.act.endsWith("Splash") || scene.act.endsWith("Drop") ? 18 : 0
                     Rectangle {
                         required property int index
-                        readonly property real age: Math.max(0, scene.t - 18)
+                        readonly property real age: Math.max(0, scene.t - (recovery.item?.splashAt ?? 18))
                         readonly property real turn: Math.abs(Math.sin(index * 12.9898) * 43758.5453 % 1)
-                        x: stage.x + 30 + (index - 8.5) * (3 + 6 * turn) * age + 20 * (turn - 0.5)
-                        y: -(40 + 40 * turn) * age + 38 * age * age
-                        width: 2 + 2 * turn; height: width; radius: width / 2
+                        readonly property real small: scene.recovering ? 0.5 : 1
+                        x: stage.x + (scene.recovering ? 72 : 30) + ((index - 8.5) * (3 + 6 * turn) * age + 20 * (turn - 0.5)) * small
+                        y: -(40 + 40 * turn) * small * age + 38 * age * age
+                        width: (2 + 2 * turn) * small; height: width; radius: width / 2
                         color: "#cfe6f8"
                         visible: age > 0 && y < 4
                     }

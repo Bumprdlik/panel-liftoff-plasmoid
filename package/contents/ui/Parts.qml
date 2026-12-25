@@ -1,6 +1,6 @@
 /*
  * Parts of the rockets, all in one scale: 1.19 units are one metre. Only Falcon is about a tenth
- * thicker than it should be, so that it does not get lost in a thin panel.
+ * and Electron a half thicker than it should be, so that they do not get lost in a thin panel.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
@@ -94,6 +94,24 @@ Item {
         }
         Rectangle { x: -1.2; y: 15.4; width: 7.4; height: 0.5; color: "#8b939c" }
         Rectangle { y: 17.4; width: 5; height: 0.5; color: "#8b939c" }
+    }
+
+    // First stage of the little Electron, frosted by the cold oxygen: 12.1 m
+    component ElectronFirst: Item {
+        width: 2.2
+        height: 14.4
+        Rectangle { x: 0.3; y: 13.6; width: 1.6; height: 0.8; color: "#5b626a"; antialiasing: true }
+        Tube { width: 2.2; height: 13.8; dark: "#8b939c"; light: "#eef1f4" }
+        Tube { width: 2.2; height: 1.7; dark: "#15181c"; light: "#4a525b" }
+        Tube { y: 9.4; width: 2.2; height: 4.4; dark: "#15181c"; light: "#4a525b" }
+    }
+
+    // Second stage with the fairing: 5.9 m
+    component ElectronSecond: Item {
+        width: 2.2
+        height: 7
+        Outline { width: 2.2; height: 7; dark: "#15181c"; light: "#4a525b"; path: "M0 7 V2.6 C0 1.3 0.5 0.4 1.1 0 C1.7 0.4 2.2 1.3 2.2 2.6 V7 Z" }
+        Tube { y: 4.7; width: 2.2; height: 1.8; dark: "#8f1c16"; light: "#e8473a" }
     }
 
     // New Glenn's first stage with the interstage: 57.5 m

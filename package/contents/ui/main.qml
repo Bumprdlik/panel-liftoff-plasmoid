@@ -99,7 +99,8 @@ PlasmoidItem {
         falcon: Plasmoid.configuration.showFalcon,
         heavy: Plasmoid.configuration.showHeavy,
         glenn: Plasmoid.configuration.showGlenn,
-        sls: Plasmoid.configuration.showSls
+        sls: Plasmoid.configuration.showSls,
+        electron: Plasmoid.configuration.showElectron
     })
     readonly property bool skipStarlink: Plasmoid.configuration.skipStarlink
     readonly property var flights: JSON.parse(Plasmoid.configuration.flights).filter(f => f.asked > 0 && wanted(f))
@@ -389,7 +390,7 @@ PlasmoidItem {
         // Another one with each click
         onClicked: {
             const all = (root.showIss ? ["iss"] : []).concat(["starshipLaunch", "boosterCatch", "shipCatch", "falconLaunch", "falconDrone", "falconLand",
-                "heavyLaunch", "heavySides", "glennLaunch", "glennDrone", "slsLaunch"].filter(clip => root.shown[Launches.kindOf(clip)]));
+                "heavyLaunch", "heavySides", "glennLaunch", "glennDrone", "slsLaunch", "electronLaunch", "electronDrop"].filter(clip => root.shown[Launches.kindOf(clip)]));
             if (all.length > 0) {
                 root.startPreview(all[shown++ % all.length]);
             }

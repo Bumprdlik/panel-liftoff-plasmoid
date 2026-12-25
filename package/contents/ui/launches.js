@@ -22,7 +22,8 @@ const ROCKETS = [
     { kind: "falcon", name: "Falcon 9", pattern: /^Falcon 9\b/ },
     { kind: "heavy", name: "Falcon Heavy", pattern: /^Falcon Heavy\b/ },
     { kind: "glenn", name: "New Glenn", pattern: /^New Glenn\b/ },
-    { kind: "sls", name: "SLS", pattern: /^(SLS|Space Launch System)\b/ }
+    { kind: "sls", name: "SLS", pattern: /^(SLS|Space Launch System)\b/ },
+    { kind: "electron", name: "Electron", pattern: /^Electron\b/ }
 ];
 
 // Which rocket an animation is about
@@ -30,7 +31,7 @@ function kindOf(clip) {
     return /^(booster|ship)/.test(clip) ? "starship" : ROCKETS.find(r => clip.startsWith(r.kind))?.kind ?? "";
 }
 
-const NO_LANDING = { tower: false, success: null, sea: false, none: true };
+const NO_LANDING = { tower: false, success: null, sea: false, heli: "", none: true };
 
 function landing(stage) {
     const l = stage ? stage.landing : null;
@@ -40,6 +41,8 @@ function landing(stage) {
         success: typeof l?.success === "boolean" ? l.success : null,
         // On the drone ship
         sea: l?.type?.abbrev === "ASDS",
+        // Picked up by a helicopter, or let go again like in May 2022
+        heli: l?.type?.abbrev !== "HC" ? "" : l.success ? "Heli" : /\bcaught\b/i.test((l.description ?? "").replace(/not caught/i, "")) ? "Drop" : "",
         // No attempt to land, so there is no result to wait for
         none: !l || l.attempt === false
     };
@@ -52,6 +55,7 @@ function together(stages) {
         tower: tried.length > 0 && tried.every(l => l.tower),
         success: tried.some(l => l.success === null) || tried.length === 0 ? null : tried.every(l => l.success),
         sea: tried.some(l => l.sea),
+        heli: "",
         none: tried.length === 0
     };
 }
@@ -156,6 +160,9 @@ function landingClip(flight) {
     const part = flight.booster;
     if (flight.kind === "starship") {
         return "booster" + (part.tower && part.success ? "Catch" : part.success ? "Splash" : "Loss");
+    }
+    if (flight.kind === "electron") {
+        return "electron" + (part.heli || "Splash");
     }
     // The core of Falcon Heavy lands like Falcon 9
     const rocket = flight.kind === "heavy" ? "falcon" : flight.kind;

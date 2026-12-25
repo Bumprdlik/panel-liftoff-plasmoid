@@ -8,6 +8,7 @@
     <entry name="showHeavy" type="Bool"><default>true</default></entry>
     <entry name="showGlenn" type="Bool"><default>true</default></entry>
     <entry name="showSls" type="Bool"><default>true</default></entry>
+    <entry name="showElectron" type="Bool"><default>true</default></entry>
     <entry name="skipStarlink" type="Bool"><default>true</default></entry>
     <entry name="placeFromWeather" type="Bool"><default>true</default></entry>
     <!-- "latitude, longitude" in degrees -->

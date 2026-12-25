@@ -16,6 +16,7 @@ KCM.SimpleKCM {
     property alias cfg_showHeavy: showHeavy.checked
     property alias cfg_showGlenn: showGlenn.checked
     property alias cfg_showSls: showSls.checked
+    property alias cfg_showElectron: showElectron.checked
     property alias cfg_skipStarlink: skipStarlink.checked
     property alias cfg_placeFromWeather: placeFromWeather.checked
     property alias cfg_place: place.text
@@ -58,6 +59,10 @@ KCM.SimpleKCM {
             id: showSls
             text: i18nc("@option:check", "SLS launches")
         }
+        QtControls.CheckBox {
+            id: showElectron
+            text: i18nc("@option:check", "Electron launches")
+        }
         RowLayout {
             Kirigami.FormData.label: i18nc("@label:listbox", "Preview:")
             QtControls.ComboBox {
@@ -96,7 +101,14 @@ KCM.SimpleKCM {
                     { name: "slsLaunch", text: i18nc("@item:inlistbox", "SLS launch") },
                     { name: "slsRud", text: i18nc("@item:inlistbox", "SLS RUD on the pad, Orion escapes") },
                     { name: "slsBreak", text: i18nc("@item:inlistbox", "SLS RUD in flight, Orion escapes") },
-                    { name: "slsFail", text: i18nc("@item:inlistbox", "SLS RUD after the separation") }
+                    { name: "slsFail", text: i18nc("@item:inlistbox", "SLS RUD after the separation") },
+                    { name: "electronLaunch", text: i18nc("@item:inlistbox", "Electron launch") },
+                    { name: "electronDrop", text: i18nc("@item:inlistbox", "Electron caught and dropped, 2022") },
+                    { name: "electronHeli", text: i18nc("@item:inlistbox", "Electron caught by a helicopter") },
+                    { name: "electronSplash", text: i18nc("@item:inlistbox", "Electron splashdown") },
+                    { name: "electronRud", text: i18nc("@item:inlistbox", "Electron RUD on the pad") },
+                    { name: "electronBreak", text: i18nc("@item:inlistbox", "Electron RUD in flight") },
+                    { name: "electronFail", text: i18nc("@item:inlistbox", "Electron RUD after the separation") }
                 ]
             }
             QtControls.Button {
