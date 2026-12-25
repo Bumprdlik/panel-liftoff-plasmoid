@@ -15,7 +15,7 @@ Item {
     property string act: "starshipLaunch"
     // Seconds from the start of the animation
     property real t: 0
-    readonly property real duration: act.endsWith("Launch") ? 21 : act.endsWith("Rud") ? 17 : 24
+    readonly property real duration: act.endsWith("Launch") ? 21 : act.endsWith("Rud") ? 17 : act === "falconLoss" ? 26 : 24
     // In a horizontal panel the rocket flies to the right, or to the left when mirrored
     property bool vertical: true
     property bool mirrored: false
@@ -33,6 +33,11 @@ Item {
     readonly property bool caught: act.endsWith("Catch")
     readonly property bool lost: act.endsWith("Loss")
     readonly property bool landing: !launching && !standing && !rud
+
+    // When it blows up. A lost Falcon first falls over on the deck.
+    readonly property real boom: rud ? 4 : act === "falconLoss" ? 16.9 : lost ? 15 : Infinity
+    readonly property real blown: Math.max(0, t - boom)
+    readonly property real toppled: act === "falconLoss" ? 54 * Math.max(0, Math.min(1.1, (t - 14.9) / 2)) ** 2 : 0
 
     // The scene is drawn upright, 120 units wide, and then scaled and turned
     // A thin panel is filled, a thick one only partly.
@@ -238,56 +243,84 @@ Item {
         }
     }
 
-    // Three circles that grow and fade; reach is the final radius
-    component Fireball: Item {
-        id: ball
-        property real start: 0
-        property real reach: 40
-        Repeater {
-            model: ["#e8602a", "#ffb050", "#fff2d0"]
-            Rectangle {
-                required property string modelData
-                required property int index
-                readonly property real r: ball.reach * (1 - 0.3 * index) * scene.ramp(ball.start - 0.3, ball.start + 1.3 - 0.3 * index)
-                x: -r; y: -r - 9 * scene.ramp(ball.start, ball.start + 3)
-                width: 2 * r; height: 2 * r; radius: r
-                color: modelData
-                opacity: 0.9 * (1 - scene.ramp(ball.start + 0.9 - 0.2 * index, ball.start + 3))
-            }
-        }
+    // The fire and the smoke, see shaders/blast.frag
+    component Blast: ShaderEffect {
+        property real age: 0
+        property real groundAt: 1
+        property real power: 1
+        property size size: Qt.size(width, height)
+        property point base
+        property point tip
+        visible: age > 0
+        fragmentShader: Qt.resolvedUrl("../shaders/blast.frag.qsb")
     }
 
-    // Dark smoke that rises from an explosion, and flying pieces
-    component Wreck: Item {
-        id: wreck
+    // A part of the rocket torn off by the explosion: shows its content from the given cut down
+    component Shard: Item {
+        id: shard
+        default property alias content: inner.data
+        property real cut: 0
+        // Seconds since it came loose, its speed (up is positive) and spin
         property real age: 0
-        visible: age > 0
-        Repeater {
-            model: 22
-            Rectangle {
-                required property int index
-                readonly property real turn: Math.abs(Math.sin(index * 12.9898) * 43758.5453 % 1)
-                readonly property real own: Math.max(0, wreck.age - index * 0.16)
-                readonly property real r: 8 + (12 + 9 * turn) * (1 - Math.exp(-own / 2.2))
-                x: (turn - 0.5) * (34 + 12 * own) - r
-                y: -r - 24 * own * (0.6 + 0.6 * turn)
-                width: 2 * r; height: 2 * r; radius: r
-                color: index % 3 ? "#3b3a3d" : "#5a5654"
-                opacity: 0.62 * Math.min(1, own * 2.5) * Math.max(0, 1 - own / 8)
+        property real across: 0
+        property real up: 0
+        property real spin: 0
+        readonly property real pull: 34
+        readonly property real above: scene.tall - 34 - y - height / 2
+        readonly property real down: (up + Math.sqrt(up * up + 2 * pull * Math.max(0, above))) / pull
+        readonly property real fly: Math.max(0, Math.min(age, down))
+        x: 36
+        width: 40
+        clip: true
+        opacity: 1 - Math.max(0, Math.min(1, (age - down) / 1.5))
+        transform: [
+            Rotation { origin.x: 20; origin.y: shard.height / 2; angle: shard.spin * shard.fly },
+            Translate { x: shard.across * shard.fly; y: shard.pull * shard.fly * shard.fly / 2 - shard.up * shard.fly }
+        ]
+        Item { id: inner; x: 14; y: -shard.cut; width: 12 }
+    }
+
+    // Small burning pieces that draw smoke behind them
+    component Debris: Repeater {
+        id: debris
+        property real age: 0
+        property real force: 1
+        // Where they start, and the height of the ground
+        property point from
+        property real floor: 0
+        Item {
+            id: piece
+            required property int index
+            readonly property real u: (index * 0.618034) % 1
+            readonly property real v: (index * 0.754878) % 1
+            readonly property real across: (index % 2 ? 1 : -1) * (12 + 50 * u) * debris.force
+            readonly property real up: (18 + 62 * v) * debris.force
+            readonly property real down: (up + Math.sqrt(up * up + 68 * (debris.floor - debris.from.y))) / 34
+            function px(a) { return debris.from.x + across * a; }
+            function py(a) { return debris.from.y - up * a + 17 * a * a; }
+            Repeater {
+                model: 14
+                Rectangle {
+                    required property int index
+                    readonly property real back: 0.035 * (index + 1)
+                    readonly property real when: debris.age - back
+                    readonly property real r: 0.8 + 0.16 * index
+                    x: piece.px(when) - r; y: piece.py(when) - r
+                    width: 2 * r; height: 2 * r; radius: r
+                    color: index < 4 ? "#ff9a3c" : "#4a4543"
+                    opacity: 0.42 - 0.028 * index
+                    visible: when > 0 && when < piece.down
+                }
             }
-        }
-        Repeater {
-            model: 16
             Rectangle {
-                required property int index
-                readonly property real turn: Math.abs(Math.sin(index * 78.233) * 43758.5453 % 1)
-                x: (index - 7.5) * 9 * wreck.age * (0.4 + turn)
-                y: -60 - (30 + 60 * turn) * wreck.age + 28 * wreck.age * wreck.age
-                width: 2 + 4 * turn; height: 2 + 2 * turn
-                rotation: wreck.age * 300 * (turn - 0.5)
-                color: index % 2 ? "#ffb868" : "#c9ced4"
+                readonly property real fly: Math.min(debris.age, piece.down)
+                x: piece.px(fly) - width / 2; y: piece.py(fly) - height / 2
+                width: 1.8 + 3 * piece.v; height: 1.4 + 1.6 * piece.u
+                rotation: 400 * (piece.u - 0.5) * fly
                 antialiasing: true
-                visible: y < 0
+                color: piece.index % 3 ? "#ffc878" : "#5b626a"
+                visible: debris.age > 0
+                opacity: 1 - Math.max(0, Math.min(1, (debris.age - piece.down) / 1.2))
             }
         }
     }
@@ -391,6 +424,17 @@ Item {
                     GradientStop { position: 1; color: "#6e6553" }
                 }
             }
+            // Next to the fire everything else looks dark
+            Rectangle {
+                anchors.fill: parent
+                visible: scene.blown > 0
+                opacity: scene.ramp(scene.boom, scene.boom + 0.2) * (1 - scene.ramp(scene.boom + 2.2, scene.boom + 6.5))
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#00201008" }
+                    GradientStop { position: 0.35; color: "#a0201008" }
+                    GradientStop { position: 1; color: "#c0180c06" }
+                }
+            }
         }
 
         Item {
@@ -463,9 +507,7 @@ Item {
 
             // Going up
             Item {
-                visible: !scene.landing
-                // Gone in the explosion
-                opacity: scene.rud ? 1 - scene.ramp(4.5, 5) : 1
+                visible: !scene.landing && scene.blown === 0
                 Item {
                     id: upBooster
                     property real flame
@@ -498,15 +540,16 @@ Item {
             }
             Smoke { x: 56; y: parent.height; age: scene.launching ? scene.t - 4.2 : 0 }
 
-            // Rapid unscheduled disassembly: starts in the upper stage and takes the rest with it
-            Item {
-                visible: scene.rud
-                x: 56; y: parent.height
-                Wreck { age: scene.t - 4.4 }
-                Fireball { y: -scene.boosterLength - 26; start: 4; reach: 34 }
-                Fireball { x: -7; y: -62; start: 4.6; reach: 58 }
-                Fireball { x: 9; y: -24; start: 5.2; reach: 50 }
-            }
+            // Rapid unscheduled disassembly: starts in the upper stage and takes the rest with it.
+            // Falcon loses the fairing last, like Amos 6; Starship is gone at once, like Ship 36.
+            Shard { visible: scene.falcon && scene.rud && scene.blown > 0; y: scene.tall - 164; height: 32; age: scene.blown - 2.1; across: -7; spin: -30; FalconUpper { x: 2 } }
+            Shard { visible: scene.falcon && scene.rud && scene.blown > 0 && scene.blown < 0.45; y: scene.tall - 132; height: 26; cut: 32; FalconUpper { x: 2 } }
+            Shard { visible: scene.falcon && scene.rud && scene.blown > 0; y: scene.tall - 106; height: 46; age: scene.blown - 1.1; across: -13; spin: -26; FalconBooster { x: 2 } }
+            Shard { visible: scene.falcon && scene.rud && scene.blown > 0; y: scene.tall - 60; height: 46; cut: 46; age: scene.blown - 1.4; across: 5; spin: 14; FalconBooster { x: 2 } }
+            Shard { visible: !scene.falcon && scene.rud && scene.blown > 0; y: scene.tall - 160; height: 25; age: scene.blown; across: -24; up: 52; spin: -120; Ship {} }
+            Shard { visible: !scene.falcon && scene.rud && scene.blown > 0; y: scene.tall - 135; height: 37; cut: 25; age: scene.blown - 0.2; across: 15; up: 12; spin: 55; Ship {} }
+            Shard { visible: !scene.falcon && scene.rud && scene.blown > 0; y: scene.tall - 98; height: 42; age: scene.blown - 0.5; across: -16; spin: -38; Booster {} }
+            Shard { visible: !scene.falcon && scene.rud && scene.blown > 0; y: scene.tall - 56; height: 42; cut: 42; age: scene.blown - 0.7; across: 6; spin: 20; Booster {} }
 
             // Drone ship
             Shape {
@@ -548,8 +591,8 @@ Item {
                 transformOrigin: Item.Bottom
                 rotation: (scene.isShip ? 0 : ((scene.falcon ? -9 : -20) + 2 * Math.sin(scene.t * 1.7)) * (1 - scene.ramp(11.8, 13)))
                     + 5 * scene.ramp(12.4, 13.1) * (1 - scene.ramp(13.2, 14.4))
-                    - (scene.caught || scene.onLand || scene.act === "falconDrone" ? 0 : 84 * scene.ramp(16, 18.6))
-                opacity: scene.lost ? 1 - scene.ramp(15.4, 16.2) : scene.caught || scene.onLand || scene.onDrone ? 1 : 1 - scene.ramp(18.4, 20.4)
+                    - (scene.lost ? scene.toppled : scene.caught || scene.onLand || scene.onDrone ? 0 : 84 * scene.ramp(16, 18.6))
+                opacity: scene.lost ? 1 - scene.ramp(scene.boom, scene.boom + 0.25) : scene.caught || scene.onLand || scene.onDrone ? 1 : 1 - scene.ramp(18.4, 20.4)
                 // A lost one has no landing burn worth the name
                 readonly property real burn: scene.ramp(11.1, 11.6) * (1 - scene.ramp(15.4, 15.9)) * (scene.lost ? 0.3 : 1.1 - 0.4 * scene.ramp(12.6, 13.6))
 
@@ -577,6 +620,27 @@ Item {
                 visible: tower.visible
             }
 
+            Debris {
+                model: scene.boom < Infinity ? 16 : 0
+                age: scene.blown
+                force: scene.rud ? 1 : 0.7
+                from: Qt.point(56, scene.tall - (scene.rud ? 112 : 44))
+                floor: scene.tall - (scene.rud ? 9 : 12)
+            }
+            Blast {
+                readonly property real floor: scene.rud ? 8 : scene.onDrone ? 23 : 11
+                readonly property real tilt: down.rotation * Math.PI / 180
+                x: -stage.x
+                y: scene.tall - floor - height
+                width: scene.wide
+                height: 300
+                age: scene.blown
+                groundAt: scene.act === "falconRud" ? 1.3 : scene.rud ? 0.55 : 0.2
+                power: scene.rud ? (scene.falcon ? 0.9 : 1.1) : scene.isShip ? 0.62 : 0.68
+                base: Qt.point(-16, 8)
+                tip: scene.rud ? Qt.point(-16, scene.falcon ? 108 : 128)
+                    : Qt.point(-16 + 38 * Math.sin(tilt), 8 + 38 * Math.cos(tilt))
+            }
             // The sea
             Item {
                 anchors.bottom: parent.bottom
@@ -589,6 +653,17 @@ Item {
                     gradient: Gradient {
                         GradientStop { position: 0; color: "#e05583a6" }
                         GradientStop { position: 1; color: "#ff274a6b" }
+                    }
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    visible: scene.blown > 0
+                    opacity: 0.6 * scene.ramp(scene.boom, scene.boom + 0.2) * (1 - scene.ramp(scene.boom + 1.5, scene.boom + 6))
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: "#80602010" }
+                        GradientStop { position: 0.4; color: "#ffb060" }
+                        GradientStop { position: 1; color: "#80602010" }
                     }
                 }
                 Repeater {
@@ -614,19 +689,6 @@ Item {
                         color: "#cfe6f8"
                         visible: age > 0 && y < 4
                     }
-                }
-            }
-            // The end of a lost one
-            Repeater {
-                model: scene.lost ? ["#ff8a3c", "#ffd58a", "#fff6e0"] : []
-                Rectangle {
-                    required property string modelData
-                    required property int index
-                    readonly property real r: (44 - 13 * index) * scene.ramp(15, 16.6 - 0.3 * index)
-                    x: 56 - r; y: parent.height - (scene.onDrone ? 36 : 14) - r
-                    width: 2 * r; height: 2 * r; radius: r
-                    color: modelData
-                    opacity: 0.85 * (1 - scene.ramp(16.2, 18.5))
                 }
             }
         }
