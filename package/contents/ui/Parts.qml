@@ -1,0 +1,203 @@
+/*
+ * Parts of the rockets, all in one scale: 1.19 units are one metre. Only Falcon is about a tenth
+ * thicker than it should be, so that it does not get lost in a thin panel.
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+import QtQuick
+import QtQuick.Shapes
+
+Item {
+    // A white tube with a light from the left
+    component Tube: Rectangle {
+        property color dark: "#a4abb3"
+        property color light: "#ffffff"
+        antialiasing: true
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: dark }
+            GradientStop { position: 0.4; color: light }
+            GradientStop { position: 1; color: Qt.darker(dark, 1.06) }
+        }
+    }
+
+    component Outline: Shape {
+        id: outline
+        property string path
+        property real wide: width
+        property color dark: "#a4abb3"
+        property color light: "#ffffff"
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeColor: "transparent"
+            fillGradient: LinearGradient {
+                x1: 0; x2: outline.wide
+                GradientStop { position: 0; color: outline.dark }
+                GradientStop { position: 0.4; color: outline.light }
+                GradientStop { position: 1; color: Qt.darker(outline.dark, 1.06) }
+            }
+            PathSvg { path: outline.path }
+        }
+    }
+
+    // First stage of Falcon with the interstage: 47.5 m
+    component FalconFirst: Item {
+        id: first
+        // 0 = legs folded, 1 = legs out
+        property real legs: 0
+        // Soot and open grid fins
+        property bool used: false
+        // A side booster of Falcon Heavy: a nose cone in place of the interstage
+        property bool side: false
+        width: 5
+        height: side ? 54 : 56.5
+        Tube { y: first.side ? 6 : 0; width: 5; height: parent.height - y }
+        Outline { visible: first.side; width: 5; height: 6.2; path: "M0 6.2 C0 3 1.2 0.8 2.5 0 C3.8 0.8 5 3 5 6.2 Z" }
+        Rectangle {
+            visible: first.used
+            y: first.height - 32; width: 5; height: 32; antialiasing: true
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#00302c28" }
+                GradientStop { position: 0.4; color: "#80302c28" }
+                GradientStop { position: 1; color: "#b0302c28" }
+            }
+        }
+        Rectangle { visible: !first.side; width: 5; height: 8; color: "#23282e"; antialiasing: true }
+        Repeater {
+            model: [-1, 1]
+            Item {
+                required property int modelData
+                Rectangle {
+                    x: modelData < 0 ? (first.used ? -2.8 : -0.7) : (first.used ? 5 : 4.9)
+                    y: first.side ? 7 : 5.6; width: first.used ? 2.8 : 0.8; height: 2.6
+                    color: "#3a4149"; antialiasing: true
+                }
+                Rectangle {
+                    x: modelData < 0 ? -0.8 : 3.8
+                    y: first.height - 14.5; width: 2; height: 13; radius: 0.7
+                    color: "#23282e"; antialiasing: true
+                    transformOrigin: Item.Bottom
+                    rotation: modelData * 115 * first.legs
+                }
+            }
+        }
+        Rectangle { y: first.height - 1.9; width: 5; height: 1.9; color: "#23282e"; antialiasing: true }
+    }
+
+    // Second stage of Falcon with the fairing: 22.5 m
+    component FalconSecond: Item {
+        width: 5
+        height: 26.8
+        Outline {
+            x: -1.2; width: 7.4; height: 26.8
+            path: "M1.2 26.8 V17.4 L0 15.6 V6.6 C0 3 2 0.6 3.7 0 C5.4 0.6 7.4 3 7.4 6.6 V15.6 L6.2 17.4 V26.8 Z"
+        }
+        Rectangle { x: -1.2; y: 15.4; width: 7.4; height: 0.5; color: "#8b939c" }
+        Rectangle { y: 17.4; width: 5; height: 0.5; color: "#8b939c" }
+    }
+
+    // New Glenn's first stage with the interstage: 57.5 m
+    component GlennFirst: Item {
+        id: glenn
+        property real legs: 0
+        width: 8.4
+        height: 68
+        Shape {
+            preferredRendererType: Shape.CurveRenderer
+            // Fins at the top and the strakes along the engines
+            ShapePath {
+                strokeColor: "transparent"; fillColor: "#16264a"
+                PathSvg { path: "M0.5 1.8 L-2.6 3.4 V6.6 L0.5 8 Z M7.9 1.8 L11 3.4 V6.6 L7.9 8 Z" }
+            }
+            ShapePath {
+                strokeColor: "transparent"; fillColor: "#aab2bc"
+                PathSvg { path: "M0.5 42 L-2.4 50 V58 L0.5 60.5 Z M7.9 42 L10.8 50 V58 L7.9 60.5 Z" }
+            }
+        }
+        Repeater {
+            model: [-1, 1]
+            Rectangle {
+                required property int modelData
+                x: modelData < 0 ? 0 : 6.6
+                y: 56; width: 1.8; height: 11
+                visible: glenn.legs > 0
+                color: "#16264a"; antialiasing: true
+                transformOrigin: Item.Bottom
+                rotation: modelData * 118 * glenn.legs
+            }
+        }
+        Tube { width: 8.4; height: 68 }
+        Tube { width: 8.4; height: 8.6; dark: "#0f1c3a"; light: "#2f4a86" }
+        Tube { y: 56; width: 8.4; height: 12; dark: "#0f1c3a"; light: "#2f4a86" }
+        // The name, too small to read
+        Rectangle { x: 3.5; y: 15; width: 1.1; height: 9; color: "#3563c9"; opacity: 0.75 }
+        Rectangle { x: 3; y: 34; width: 2; height: 14; color: "#2456c4"; opacity: 0.85 }
+    }
+
+    // Second stage with the big fairing: 40.5 m
+    component GlennSecond: Item {
+        width: 8.4
+        height: 48.6
+        Outline {
+            width: 8.4; height: 48.6
+            path: "M0 48.6 V13 C0 6 2 1.6 4.2 0 C6.4 1.6 8.4 6 8.4 13 V48.6 Z"
+        }
+        Rectangle { y: 26; width: 8.4; height: 0.5; color: "#9aa2ab" }
+        Rectangle { y: 47.9; width: 8.4; height: 0.7; color: "#9aa2ab" }
+        // The feather
+        Shape {
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: "transparent"; fillColor: "#1d3f94"
+                PathSvg { path: "M0 41.5 C2.6 40.6 5.6 38 8.4 33.2 V36.4 C6 40.4 3 42.6 0 43.6 Z" }
+            }
+        }
+    }
+
+    // Core stage of SLS with the orange cone on its top: 74.8 m
+    component SlsCore: Item {
+        width: 10
+        height: 90.7
+        Repeater {
+            model: 3
+            Outline {
+                required property int index
+                x: 0.9 + 2.9 * index; y: 86.7; width: 2.4; height: 4
+                dark: "#30363c"; light: "#7b848c"
+                path: "M0.6 0 H1.8 L2.4 4 H0 Z"
+            }
+        }
+        Outline { width: 10; height: 12.2; dark: "#a3480f"; light: "#f0913a"; path: "M0 12.2 V10 L1.7 0 H8.3 L10 10 V12.2 Z" }
+        Tube { y: 12.1; width: 10; height: 75.4; dark: "#a3480f"; light: "#f0913a" }
+        // Ribs between the tanks, the seams, and the white skirt of the engines
+        Repeater {
+            model: [27.6, 29.1, 30.6, 32.1, 33.6]
+            Rectangle { required property real modelData; y: modelData; width: 10; height: 0.5; color: "#7d350a"; opacity: 0.55 }
+        }
+        Rectangle { y: 58; width: 10; height: 0.4; color: "#7d350a"; opacity: 0.5 }
+        Tube { y: 81.6; width: 10; height: 5.9; dark: "#a89a8b"; light: "#efe3d3" }
+    }
+
+    // Everything above: the upper stage, Orion and its escape tower
+    component SlsUpper: Item {
+        width: 10
+        height: 27.8
+        Outline { width: 10; height: 27.8; path: "M1.7 27.8 V16.6 C2 14 4 12.4 4.35 9.6 V8.6 L3.7 7.4 H4.3 V1.4 L5 0 L5.7 1.4 V7.4 H6.3 L5.65 8.6 V9.6 C6 12.4 8 14 8.3 16.6 V27.8 Z" }
+        Rectangle { x: 1.7; y: 21; width: 6.6; height: 0.5; color: "#8b939c" }
+        Rectangle { x: 1.7; y: 16.6; width: 6.6; height: 0.4; color: "#8b939c" }
+        // NASA
+        Rectangle { x: 3; y: 18; width: 3.6; height: 1.2; radius: 0.4; color: "#d8321f" }
+    }
+
+    // Solid booster of SLS: 54 m
+    component SlsBooster: Item {
+        width: 4.4
+        height: 64
+        Outline { width: 4.4; height: 64; dark: "#a4abb3"; path: "M0 7 C0.6 4 1.5 1.4 2.2 0 C2.9 1.4 3.8 4 4.4 7 V59 L5.2 64 H-0.8 L0 59 Z" }
+        Repeater {
+            model: [7, 19, 30, 41, 52]
+            Rectangle { required property real modelData; y: modelData; width: 4.4; height: 0.5; color: "#7f8790" }
+        }
+        Rectangle { x: 1.3; y: 31.5; width: 1.7; height: 9; radius: 0.5; color: "#d8321f" }
+    }
+}

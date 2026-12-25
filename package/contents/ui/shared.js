@@ -6,6 +6,6 @@
 // Spreads the questions of different computers in time; 0 to 1
 const jitter = Math.random();
 
-// For each kind of rocket: { time, fullTime, flights }
-const launches = { nextTry: 0, answers: {} };
+// The answer is { time, listTime, flights }
+const launches = { nextTry: 0, answer: null };
 const orbit = { nextTry: 0, time: 0, text: "" };

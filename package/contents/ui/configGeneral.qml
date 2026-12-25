@@ -13,6 +13,9 @@ KCM.SimpleKCM {
     property alias cfg_showIss: showIss.checked
     property alias cfg_showStarship: showStarship.checked
     property alias cfg_showFalcon: showFalcon.checked
+    property alias cfg_showHeavy: showHeavy.checked
+    property alias cfg_showGlenn: showGlenn.checked
+    property alias cfg_showSls: showSls.checked
     property alias cfg_skipStarlink: skipStarlink.checked
     property alias cfg_placeFromWeather: placeFromWeather.checked
     property alias cfg_place: place.text
@@ -43,6 +46,18 @@ KCM.SimpleKCM {
             leftPadding: Kirigami.Units.gridUnit * 1.5
             text: i18nc("@option:check", "Except Starlink, which flies several times a week")
         }
+        QtControls.CheckBox {
+            id: showHeavy
+            text: i18nc("@option:check", "Falcon Heavy launches and landings")
+        }
+        QtControls.CheckBox {
+            id: showGlenn
+            text: i18nc("@option:check", "New Glenn launches and landings")
+        }
+        QtControls.CheckBox {
+            id: showSls
+            text: i18nc("@option:check", "SLS launches")
+        }
         RowLayout {
             Kirigami.FormData.label: i18nc("@label:listbox", "Preview:")
             QtControls.ComboBox {
@@ -66,7 +81,22 @@ KCM.SimpleKCM {
                     { name: "falconLoss", text: i18nc("@item:inlistbox", "Falcon 9 failed landing") },
                     { name: "falconRud", text: i18nc("@item:inlistbox", "Falcon 9 RUD on the pad") },
                     { name: "falconBreak", text: i18nc("@item:inlistbox", "Falcon 9 RUD in flight") },
-                    { name: "falconFail", text: i18nc("@item:inlistbox", "Falcon 9 RUD after the separation") }
+                    { name: "falconFail", text: i18nc("@item:inlistbox", "Falcon 9 RUD after the separation") },
+                    { name: "heavyLaunch", text: i18nc("@item:inlistbox", "Falcon Heavy launch") },
+                    { name: "heavySides", text: i18nc("@item:inlistbox", "Falcon Heavy side boosters landing") },
+                    { name: "heavyRud", text: i18nc("@item:inlistbox", "Falcon Heavy RUD on the pad") },
+                    { name: "heavyBreak", text: i18nc("@item:inlistbox", "Falcon Heavy RUD in flight") },
+                    { name: "heavyFail", text: i18nc("@item:inlistbox", "Falcon Heavy RUD after the separation") },
+                    { name: "glennLaunch", text: i18nc("@item:inlistbox", "New Glenn launch") },
+                    { name: "glennDrone", text: i18nc("@item:inlistbox", "New Glenn landing at sea") },
+                    { name: "glennLoss", text: i18nc("@item:inlistbox", "New Glenn failed landing") },
+                    { name: "glennRud", text: i18nc("@item:inlistbox", "New Glenn RUD on the pad") },
+                    { name: "glennBreak", text: i18nc("@item:inlistbox", "New Glenn RUD in flight") },
+                    { name: "glennFail", text: i18nc("@item:inlistbox", "New Glenn RUD after the separation") },
+                    { name: "slsLaunch", text: i18nc("@item:inlistbox", "SLS launch") },
+                    { name: "slsRud", text: i18nc("@item:inlistbox", "SLS RUD on the pad, Orion escapes") },
+                    { name: "slsBreak", text: i18nc("@item:inlistbox", "SLS RUD in flight, Orion escapes") },
+                    { name: "slsFail", text: i18nc("@item:inlistbox", "SLS RUD after the separation") }
                 ]
             }
             QtControls.Button {

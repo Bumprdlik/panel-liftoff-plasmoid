@@ -5,6 +5,9 @@
     <entry name="showIss" type="Bool"><default>true</default></entry>
     <entry name="showStarship" type="Bool"><default>true</default></entry>
     <entry name="showFalcon" type="Bool"><default>true</default></entry>
+    <entry name="showHeavy" type="Bool"><default>true</default></entry>
+    <entry name="showGlenn" type="Bool"><default>true</default></entry>
+    <entry name="showSls" type="Bool"><default>true</default></entry>
     <entry name="skipStarlink" type="Bool"><default>true</default></entry>
     <entry name="placeFromWeather" type="Bool"><default>true</default></entry>
     <!-- "latitude, longitude" in degrees -->
@@ -23,7 +26,7 @@
     <entry name="flights" type="String"><default>[]</default></entry>
     <entry name="seen" type="String"><default>{}</default></entry>
     <entry name="flightsTime" type="String"><default>0</default></entry>
-    <entry name="falconTime" type="String"><default>0</default></entry>
+    <entry name="listTime" type="String"><default>0</default></entry>
     <!-- The settings window asks for a preview here: "name:time" -->
     <entry name="preview" type="String"><default></default></entry>
   </group>

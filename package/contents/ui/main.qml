@@ -93,44 +93,50 @@ PlasmoidItem {
         starship.height = sky.height;
     }
 
-    // Starship and Falcon 9
-    readonly property bool showStarship: Plasmoid.configuration.showStarship
-    readonly property bool showFalcon: Plasmoid.configuration.showFalcon
+    // The rockets
+    readonly property var shown: ({
+        starship: Plasmoid.configuration.showStarship,
+        falcon: Plasmoid.configuration.showFalcon,
+        heavy: Plasmoid.configuration.showHeavy,
+        glenn: Plasmoid.configuration.showGlenn,
+        sls: Plasmoid.configuration.showSls
+    })
     readonly property bool skipStarlink: Plasmoid.configuration.skipStarlink
-    readonly property var flights: JSON.parse(Plasmoid.configuration.flights).filter(wanted)
+    readonly property var flights: JSON.parse(Plasmoid.configuration.flights).filter(f => f.asked > 0 && wanted(f))
     onFlightsChanged: Qt.callLater(tick)
 
     function wanted(flight) {
-        return flight.kind === "falcon" ? showFalcon && !(skipStarlink && /starlink/i.test(flight.name)) : showStarship;
+        return shown[flight.kind ?? "starship"] && !(skipStarlink && flight.kind === "falcon" && /starlink/i.test(flight.name));
     }
     // The flight that is about to start, or null
     property var pad: null
     // Animations waiting to be played
     property var queue: []
 
-    // Takes over what this or another widget has downloaded
-    function takeAnswers() {
-        for (const kind of (showStarship ? ["starship"] : []).concat(showFalcon ? ["falcon"] : [])) {
-            const answer = Shared.launches.answers[kind];
-            if (answer && answer.time > Number(Plasmoid.configuration[kind === "falcon" ? "falconTime" : "flightsTime"])) {
-                received(kind, answer.flights, answer.time);
-            }
+    // Takes over what another widget has downloaded, or offers what this one remembers from the last time
+    function shareAnswers() {
+        const own = Number(Plasmoid.configuration.flightsTime);
+        const answer = Shared.launches.answer;
+        if (answer && answer.time > own) {
+            received(answer);
+        } else if (!answer) {
+            const flights = JSON.parse(Plasmoid.configuration.flights);
+            // The older versions kept less
+            const usable = flights.length > 0 && flights.every(f => f.asked > 0);
+            Shared.launches.answer = { time: own, listTime: usable ? Number(Plasmoid.configuration.listTime) : 0, flights: usable ? flights : [] };
         }
     }
 
-    function received(kind, fresh, time) {
+    function received(answer) {
         const now = Date.now();
         const seen = JSON.parse(Plasmoid.configuration.seen);
-        queue = queue.concat(Launches.news(fresh.filter(wanted), seen, now).map(e => e.clip));
-        // The answer is only about one kind of rocket, the other flights stay as they are
-        const others = JSON.parse(Plasmoid.configuration.flights).filter(f => (f.kind ?? "starship") !== kind);
-        const kept = {};
-        others.filter(f => f.id in seen).forEach(f => kept[f.id] = seen[f.id]);
-        Plasmoid.configuration.seen = JSON.stringify(Object.assign(kept, Launches.remember(fresh)));
+        queue = queue.concat(Launches.news(answer.flights.filter(wanted), seen, now).map(e => e.clip));
+        Plasmoid.configuration.seen = JSON.stringify(Launches.remember(answer.flights, seen, now));
         // First, so that the launch goes on from the pad
         play();
-        Plasmoid.configuration.flights = JSON.stringify(others.concat(fresh).sort((a, b) => a.net - b.net));
-        Plasmoid.configuration[kind === "falcon" ? "falconTime" : "flightsTime"] = String(time);
+        Plasmoid.configuration.flights = JSON.stringify(answer.flights);
+        Plasmoid.configuration.flightsTime = String(answer.time);
+        Plasmoid.configuration.listTime = String(answer.listTime);
         tick();
     }
 
@@ -142,7 +148,7 @@ PlasmoidItem {
         // From the pad the launch goes on without a break
         // "name@8" starts at the 8th second
         const [act, from] = queue[0].split("@");
-        const fromPad = starship.waiting && !from && /(Launch|Rud|Fail|Break)$/.test(act) && starship.falcon === act.startsWith("falcon");
+        const fromPad = starship.waiting && !from && /(Launch|Rud|Fail|Break)$/.test(act) && starship.kind === Launches.kindOf(act);
         starship.act = act;
         starship.start = Number(from ?? 0);
         queue = queue.slice(1);
@@ -173,47 +179,46 @@ PlasmoidItem {
     Timer {
         interval: 30000
         repeat: true
-        running: root.showStarship || root.showFalcon
+        running: Object.values(root.shown).includes(true)
         triggeredOnStart: true
         onTriggered: {
-            root.takeAnswers();
+            root.shareAnswers();
             const now = Date.now();
             const shared = Shared.launches;
+            const last = shared.answer;
             if (now < shared.nextTry) {
                 return;
             }
-            const due = (kind, time) => now >= Launches.nextCheck(root.flights.filter(f => (f.kind ?? "starship") === kind), Number(time), Shared.jitter);
-            const kind = root.showStarship && due("starship", Plasmoid.configuration.flightsTime) ? "starship"
-                : root.showFalcon && due("falcon", Plasmoid.configuration.falconTime) ? "falcon" : "";
-            if (kind === "") {
+            const question = Launches.nextQuestion(root.flights, JSON.parse(Plasmoid.configuration.seen), last.listTime, now, Shared.jitter);
+            if (now < question.at) {
                 return;
             }
-            // Both kinds together stay under 15 questions an hour
+            // Never more than 14 questions an hour
             shared.nextTry = now + 4.5 * 60000;
-            // While it waits for one flight, it asks only about that one; the whole list comes every 6 hours
-            const last = shared.answers[kind];
-            const one = last && now - last.fullTime < 6 * 3600000 ? Launches.awaited(last.flights, now) : null;
             const request = new XMLHttpRequest();
             request.onreadystatechange = () => {
                 if (request.readyState !== XMLHttpRequest.DONE) {
                     return;
                 }
+                const time = Date.now();
                 if (request.status === 200) {
-                    const fresh = Launches.simplify(kind, request.responseText);
-                    shared.answers[kind] = one
-                        ? { time: Date.now(), fullTime: last.fullTime, flights: last.flights.map(f => fresh.find(g => g.id === f.id) ?? f) }
-                        : { time: Date.now(), fullTime: Date.now(), flights: fresh };
-                    root.takeAnswers();
+                    const fresh = Launches.simplify(request.responseText, time);
+                    shared.answer = question.id
+                        ? { time: time, listTime: last.listTime, flights: Launches.mergeOne(last.flights, fresh) }
+                        : { time: time, listTime: time, flights: Launches.mergeList(last.flights, fresh, time) };
+                    root.shareAnswers();
                 } else {
                     // No network yet, or too many questions from this address; that says when to come back
                     const pause = Number(request.getResponseHeader("Retry-After")) || 3600;
-                    shared.nextTry = Date.now() + (request.status === 0 ? 120 : Math.max(300, Math.min(7200, pause)) + 60 * Shared.jitter) * 1000;
-                    if (last) {
-                        last.fullTime = 0;
+                    shared.nextTry = time + (request.status === 0 ? 120 : Math.max(300, Math.min(7200, pause)) + 60 * Shared.jitter) * 1000;
+                    if (request.status === 404) {
+                        // This flight is not in the database any more, so the list is old
+                        last.listTime = 0;
+                        last.flights = last.flights.filter(f => f.id !== question.id);
                     }
                 }
             };
-            request.open("GET", Launches.url(kind, now, one));
+            request.open("GET", question.id ? Launches.flightUrl(question.id) : Launches.listUrl(now));
             request.send();
         }
     }
@@ -383,8 +388,8 @@ PlasmoidItem {
         property int shown: 0
         // Another one with each click
         onClicked: {
-            const all = (root.showIss ? ["iss"] : []).concat(root.showStarship ? ["starshipLaunch", "boosterCatch", "shipCatch"] : [])
-                .concat(root.showFalcon ? ["falconLaunch", "falconDrone", "falconLand"] : []);
+            const all = (root.showIss ? ["iss"] : []).concat(["starshipLaunch", "boosterCatch", "shipCatch", "falconLaunch", "falconDrone", "falconLand",
+                "heavyLaunch", "heavySides", "glennLaunch", "glennDrone", "slsLaunch"].filter(clip => root.shown[Launches.kindOf(clip)]));
             if (all.length > 0) {
                 root.startPreview(all[shown++ % all.length]);
             }
@@ -480,7 +485,7 @@ PlasmoidItem {
         vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
         size: Plasmoid.configuration.starshipSize / 100
         standing: waiting
-        falconStands: root.pad?.kind === "falcon"
+        padKind: root.pad?.kind ?? "starship"
         t: waiting ? 0 : progress * duration
     }
 

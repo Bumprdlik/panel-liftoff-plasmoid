@@ -1,5 +1,5 @@
 /*
- * Starship and Falcon 9 animations. Everything is a function of the time t, so any moment can be drawn.
+ * The animations of the rockets. Everything is a function of the time t, so any moment can be drawn.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
@@ -9,14 +9,14 @@ import QtQuick.Shapes
 Item {
     id: scene
 
-    // "starship" or "falcon" followed by "Launch", "Rud" (explosion on the pad), "Break" (on the way
-    // up) or "Fail" (the upper stage after the separation),
-    // "booster" or "ship" followed by "Catch", "Splash" or "Loss",
-    // "falcon" followed by "Drone" (drone ship), "Land", "Splash" or "Loss"
+    // "starship", "falcon", "heavy", "glenn" or "sls" followed by "Launch", "Rud" (explosion on the pad),
+    // "Break" (on the way up) or "Fail" (the upper stage after the separation),
+    // "booster" or "ship" (of Starship) followed by "Catch", "Splash" or "Loss",
+    // "falcon" or "glenn" followed by "Drone" (drone ship), "Splash" or "Loss", "falconLand", "heavySides"
     property string act: "starshipLaunch"
     // Seconds from the start of the animation
     property real t: 0
-    readonly property real duration: act.endsWith("Launch") || broken ? 21 : failed ? 25 : act.endsWith("Rud") ? 17 : act === "falconLoss" ? 26 : 24
+    readonly property real duration: act.endsWith("Launch") ? partAt + 6 : broken ? boom + 9 : failed ? partAt + 10 : act.endsWith("Rud") ? 17 : deckLoss ? 26 : 24
     // In a horizontal panel the rocket flies to the right, or to the left when mirrored
     property bool vertical: true
     property bool mirrored: false
@@ -27,20 +27,37 @@ Item {
     readonly property bool launching: (act.endsWith("Launch") || broken || failed) && !standing
     // Only stands on the pad and waits
     property bool standing: false
-    property bool falconStands: false
-    readonly property bool falcon: standing ? falconStands : act.startsWith("falcon")
+    property string padKind: "starship"
+    readonly property string kind: standing ? padKind : /^(falcon|heavy|glenn|sls)/.exec(act)?.[0] ?? "starship"
+    readonly property bool starship: kind === "starship"
+    // Heights in units of 0.84 m: the first stage, the rest, and the room along the panel; the power
+    // of an explosion on the pad and when the fuel on the ground goes off
+    readonly property var spec: ({
+        starship: { first: 84, upper: 62, need: 205, power: 1.1, groundAt: 0.55 },
+        falcon: { first: 56.5, upper: 26.8, need: 150, power: 0.68, groundAt: 1.1 },
+        heavy: { first: 56.5, upper: 26.8, need: 150, power: 0.85, groundAt: 0.9 },
+        glenn: { first: 68, upper: 48.6, need: 180, power: 0.95, groundAt: 0.8 },
+        sls: { first: 90.7, upper: 27.8, need: 180, power: 1.1, groundAt: 0.5 }
+    })[kind]
+    // When the side boosters come off and when the stages part
+    readonly property bool sided: kind === "heavy" || kind === "sls"
+    readonly property real sideAt: !sided ? Infinity : kind === "sls" ? 10.5 : 11.5
+    readonly property real partAt: kind === "glenn" ? 17 : kind === "sls" ? 16 : 15
     readonly property bool rud: act.endsWith("Rud") && !standing
-    readonly property bool onDrone: landing && (act === "falconDrone" || act === "falconLoss")
-    readonly property bool onLand: landing && act === "falconLand"
+    // Lost on the drone ship
+    readonly property bool deckLoss: act === "falconLoss" || act === "glennLoss"
+    readonly property bool onDrone: landing && (act.endsWith("Drone") || deckLoss)
+    readonly property bool twins: landing && act === "heavySides"
+    readonly property bool onLand: landing && (act === "falconLand" || twins)
     readonly property bool isShip: act.startsWith("ship")
     readonly property bool caught: act.endsWith("Catch")
     readonly property bool lost: act.endsWith("Loss")
     readonly property bool landing: !launching && !standing && !rud
 
     // When it blows up. A lost Falcon first falls over on the deck.
-    readonly property real boom: standing ? Infinity : rud ? 4 : broken ? 12 : failed ? 16.6 : act === "falconLoss" ? 16.9 : lost ? 15 : Infinity
+    readonly property real boom: standing ? Infinity : rud ? 4 : broken ? Math.min(12, sideAt - 0.7) : failed ? partAt + 1.6 : deckLoss ? 16.9 : lost ? 15 : Infinity
     readonly property real blown: Math.max(0, t - boom)
-    readonly property real toppled: act === "falconLoss" ? 54 * Math.max(0, Math.min(1.1, (t - 14.9) / 2)) ** 2 : 0
+    readonly property real toppled: deckLoss ? 54 * Math.max(0, Math.min(1.1, (t - 14.9) / 2)) ** 2 : 0
 
     // The scene is drawn upright, 120 units wide, and then scaled and turned
     // A thin panel is filled, a thick one only partly.
@@ -48,39 +65,43 @@ Item {
     readonly property real fullUnit: Math.max(0.1, Math.min(thickness / 116, Math.max(thickness * 0.58, Math.min(thickness, 56)) / 120 * size))
     // Smaller when there is not enough room along the panel
     property real limit: Infinity
-    readonly property real unit: Math.max(0.1, Math.min(fullUnit, limit / 205))
+    readonly property real unit: Math.max(0.1, Math.min(fullUnit, limit / spec.need))
     readonly property real wide: thickness / unit
     // The room that the tower needs along the panel
-    readonly property real room: 205 * unit
-    readonly property real fullRoom: 205 * fullUnit
+    readonly property real room: spec.need * unit
+    readonly property real fullRoom: spec.need * fullUnit
     readonly property real tall: (vertical ? height : width) / unit
 
     // 0 before a, 1 after b, smooth between
-    function ramp(a, b) {
-        const x = Math.max(0, Math.min(1, (t - a) / (b - a)));
+    function ramp(a, b, time = t) {
+        const x = Math.max(0, Math.min(1, (time - a) / (b - a)));
         return x * x * (3 - 2 * x);
     }
 
-    // Flight up: ignition at 4 s, liftoff at 5.5 s, stages part at 15 s at 60 % of the height
+    // Flight up: ignition at 4 s, liftoff at 5.5 s, stages part at 60 % of the height
     readonly property real partHeight: tall * 0.6
-    readonly property real acceleration: 2 * partHeight / (9.5 * 9.5)
-    readonly property real partSpeed: acceleration * 9.5
-    readonly property real rise: Math.max(0, t - 5.5)
-    readonly property real apart: Math.max(0, t - 15)
+    readonly property real acceleration: 2 * partHeight / ((partAt - 5.5) * (partAt - 5.5))
+    readonly property real partSpeed: acceleration * (partAt - 5.5)
+    readonly property real apart: Math.max(0, t - partAt)
     // Where the engines of the exploding part are at that moment
-    readonly property real blownAt: broken ? 14 + acceleration * 6.5 * 6.5 / 2 : 14 + partHeight + partSpeed * 1.6 + boosterLength + 0.9 * acceleration * 1.6 * 1.6
-    readonly property real climb: launching ? 14 + (apart > 0 ? partHeight + partSpeed * apart : acceleration * rise * rise / 2) : 14
+    readonly property real blownAt: broken ? climbAt(boom) : climbAt(partAt) + partSpeed * 1.6 + firstLength + 0.9 * acceleration * 1.6 * 1.6
+    readonly property real climb: launching ? climbAt(t) : 14
+    function climbAt(time) {
+        const rise = Math.max(0, time - 5.5);
+        return 14 + (time > partAt ? partHeight + partSpeed * (time - partAt) : acceleration * rise * rise / 2);
+    }
 
     // Flight down: from 2 s it falls at a steady speed, held back by the air. The engines start as
     // late as 11.5 s and stop it at 15 s; the height where that happens makes the speeds meet.
     readonly property real brakeAt: 11.5
-    readonly property real target: caught ? (isShip ? 96 : 60) : onDrone ? 33 : onLand ? 19 : 6
-    readonly property real boosterLength: falcon ? 92 : 84
+    readonly property real target: caught ? (isShip ? 96 : 60) : onDrone ? 28.6 : onLand ? 15 : 6
+    readonly property real firstLength: twins ? 54 : spec.first
     readonly property real drop: tall + 30 - target
     readonly property real brakeHeight: drop * (15 - brakeAt) / (2 * (brakeAt - 2) + 15 - brakeAt)
-    readonly property real sink: t < brakeAt
-        ? target + drop - (drop - brakeHeight) * Math.max(0, t - 2) / (brakeAt - 2)
-        : target + brakeHeight * Math.pow(1 - Math.min(1, (t - brakeAt) / (15 - brakeAt)), 2)
+    function sinkAt(time) {
+        return time < brakeAt ? target + drop - (drop - brakeHeight) * Math.max(0, time - 2) / (brakeAt - 2)
+            : target + brakeHeight * Math.pow(1 - Math.min(1, (time - brakeAt) / (15 - brakeAt)), 2);
+    }
 
     component Steel: Rectangle {
         antialiasing: true
@@ -94,17 +115,24 @@ Item {
 
     // Hangs from its top edge; the length flickers
     component Flame: Item {
+        id: flame
         property real power: 0
+        property real wide: 1
+        property real reach: 46
+        property color hot: "#ffd9a0"
+        property color middle: "#e0ff9a4a"
+        property color end: "#00c050a0"
         visible: power > 0
         width: 12
-        height: 46 * power * (0.88 + 0.12 * Math.sin(scene.t * 71) * Math.sin(scene.t * 47))
+        height: reach * power * (0.88 + 0.12 * Math.sin(scene.t * 71) * Math.sin(scene.t * 47))
+        transform: Scale { origin.x: 6; xScale: flame.wide }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 13; height: parent.height; radius: 6
             gradient: Gradient {
-                GradientStop { position: 0; color: "#ffd9a0" }
-                GradientStop { position: 0.35; color: "#e0ff9a4a" }
-                GradientStop { position: 1; color: "#00c050a0" }
+                GradientStop { position: 0; color: flame.hot }
+                GradientStop { position: 0.35; color: flame.middle }
+                GradientStop { position: 1; color: flame.end }
             }
         }
         Rectangle {
@@ -175,77 +203,218 @@ Item {
         }
     }
 
-    // First stage of Falcon 9, with the black interstage and legs. In its own scale: 48 m = 92 units.
-    component FalconBooster: Item {
+    // The first stage of whichever rocket it is
+    component First: Item {
         id: first
-        property alias flame: firstFlame.power
+        property real flame: 0
         // 0 = legs folded, 1 = legs out
         property real legs: 0
         property bool used: false
-        width: 8
-        height: 92
-        Flame { id: firstFlame; scale: 0.8; transformOrigin: Item.Top; anchors.top: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter }
-        Rectangle {
-            width: 8; height: 92; antialiasing: true
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "#a9b0b8" }
-                GradientStop { position: 0.4; color: "#ffffff" }
-                GradientStop { position: 1; color: "#a2a9b2" }
-            }
+        // A side booster of Falcon Heavy
+        property bool side: false
+        width: 12
+        height: side ? 54 : scene.spec.first
+        Flame {
+            visible: !scene.starship && power > 0
+            anchors.top: parent.bottom
+            power: first.flame
+            // Kerosene, methane, or hydrogen, which hardly shows
+            wide: scene.kind === "glenn" ? 0.72 : scene.kind === "sls" ? 0.75 : 0.44
+            reach: scene.kind === "glenn" ? 44 : scene.kind === "sls" ? 20 : 34
+            hot: scene.kind === "glenn" ? "#f6e6ff" : scene.kind === "sls" ? "#fff0dc" : "#ffd9a0"
+            middle: scene.kind === "glenn" ? "#d8bc8cff" : scene.kind === "sls" ? "#90b8c8ff" : "#e0ff9a4a"
+            end: scene.kind === "glenn" ? "#006a60ff" : scene.kind === "sls" ? "#0090b0ff" : "#00c05030"
         }
-        // Soot of the flight down
-        Rectangle {
-            visible: first.used
-            y: 40; width: 8; height: 52; antialiasing: true
-            gradient: Gradient {
-                GradientStop { position: 0; color: "#00302c28" }
-                GradientStop { position: 0.4; color: "#80302c28" }
-                GradientStop { position: 1; color: "#b0302c28" }
-            }
+        Loader {
+            active: scene.starship
+            sourceComponent: Booster { flame: first.flame }
         }
-        Rectangle { width: 8; height: 15; color: "#23282e"; antialiasing: true }
-        Rectangle { x: -5; y: 11; width: 5; height: 4; color: "#3a4149"; visible: first.used; antialiasing: true }
-        Rectangle { x: 8; y: 11; width: 5; height: 4; color: "#3a4149"; visible: first.used; antialiasing: true }
-        Rectangle { y: 89; width: 8; height: 3; color: "#23282e"; antialiasing: true }
+        Loader {
+            x: 3.5
+            active: scene.kind === "falcon" || scene.kind === "heavy"
+            sourceComponent: Parts.FalconFirst { legs: first.legs; used: first.used; side: first.side }
+        }
+        Loader {
+            x: 1.8
+            active: scene.kind === "glenn"
+            sourceComponent: Parts.GlennFirst { legs: first.legs }
+        }
+        Loader {
+            x: 1
+            active: scene.kind === "sls"
+            sourceComponent: Parts.SlsCore { }
+        }
+    }
+
+    // What flies on after the separation
+    component Upper: Item {
+        id: upper
+        property real flame: 0
+        width: 12
+        height: scene.spec.upper
+        Flame {
+            visible: !scene.starship && power > 0
+            anchors.top: parent.bottom
+            power: upper.flame
+            wide: scene.kind === "glenn" ? 0.6 : 0.4
+            reach: 34
+            middle: scene.kind === "glenn" || scene.kind === "sls" ? "#a0a8c8ff" : "#e0ff9a4a"
+            end: scene.kind === "glenn" || scene.kind === "sls" ? "#0080a0ff" : "#00c05030"
+        }
+        Loader {
+            active: scene.starship
+            sourceComponent: Ship { flame: upper.flame }
+        }
+        Loader {
+            x: 3.5
+            active: scene.kind === "falcon" || scene.kind === "heavy"
+            sourceComponent: Parts.FalconSecond { }
+        }
+        Loader {
+            x: 1.8
+            active: scene.kind === "glenn"
+            sourceComponent: Parts.GlennSecond { }
+        }
+        Loader {
+            x: 1
+            active: scene.kind === "sls"
+            sourceComponent: Parts.SlsUpper { }
+        }
+    }
+
+    // One of the two side boosters. Those of Falcon turn around and fly back, those of SLS only fall.
+    component Side: Item {
+        id: side
+        property int direction: 1
+        readonly property bool solid: scene.kind === "sls"
+        readonly property real off: scene.launching ? Math.max(0, scene.t - scene.sideAt) : 0
+        readonly property real speed: scene.acceleration * (scene.sideAt - 5.5)
+        width: 12
+        height: solid ? 64 : 54
+        // Leans out without touching the core
+        x: 50 + direction * ((solid ? 7.3 : 5.4) + 5 * off + 1.5 * off * off + height / 2 * Math.abs(Math.sin(rotation * Math.PI / 180)))
+        y: scene.tall - (off > 0 ? scene.climbAt(scene.sideAt) + speed * (off - off * off / 4.8) : scene.climb) - height
+        rotation: direction * (solid ? 9 * off + 9 * off * off : 172 * scene.ramp(scene.sideAt + 0.5, scene.sideAt + 2.3))
+        opacity: 1 - scene.ramp(scene.sideAt + 2.8, scene.sideAt + 4.2)
+        visible: opacity > 0
+        Flame {
+            anchors.top: parent.bottom
+            wide: side.solid ? 0.5 : 0.44
+            reach: side.solid ? 52 : 34
+            hot: side.solid ? "#fffbe8" : "#ffd9a0"
+            middle: side.solid ? "#ffffc45a" : "#e0ff9a4a"
+            end: side.solid ? "#30ff9040" : "#00c05030"
+            power: !scene.launching ? 0 : side.off === 0 ? (side.solid ? scene.ramp(5.1, 5.5) : scene.ramp(4, 5.2) * (0.8 + 0.4 * scene.ramp(5.5, 9)))
+                : side.solid ? 0.35 * (1 - scene.ramp(scene.sideAt, scene.sideAt + 0.8))
+                : 0.6 * scene.ramp(scene.sideAt + 1.6, scene.sideAt + 2) * (1 - scene.ramp(scene.sideAt + 3.2, scene.sideAt + 4))
+        }
+        Loader { x: 3.5; active: scene.kind === "heavy"; sourceComponent: Parts.FalconFirst { side: true } }
+        Loader { x: 3.8; active: scene.kind === "sls"; sourceComponent: Parts.SlsBooster { } }
+    }
+
+    // A tall lattice tower with arms that let the rocket go
+    component Gantry: Item {
+        id: gantry
+        property real tall: 110
+        property color steel: "#3c4753"
+        property var arms: []
+        width: 13
+        height: tall
+        readonly property string bracing: {
+            let path = "";
+            for (let y = 2; y < tall - 6; y += 13) {
+                path += "M1 " + y + " L12 " + (y + 13) + " M12 " + y + " L1 " + (y + 13) + " M1 " + y + " H12 ";
+            }
+            return path;
+        }
+        Shape {
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath { strokeColor: Qt.lighter(gantry.steel, 1.35); strokeWidth: 1.1; fillColor: "transparent"; PathSvg { path: gantry.bracing } }
+            ShapePath { strokeColor: gantry.steel; strokeWidth: 2.4; fillColor: "transparent"; PathSvg { path: "M1.2 0 V" + gantry.tall + " M11.8 0 V" + gantry.tall + " M0 1 H13 M6.5 0 V-9" } }
+        }
         Repeater {
-            model: [-1, 1]
+            model: gantry.arms
             Rectangle {
-                required property int modelData
-                x: modelData < 0 ? -1.2 : 6.2
-                y: 69; width: 3; height: 21; radius: 1
-                color: "#23282e"
-                antialiasing: true
-                transformOrigin: Item.Bottom
-                rotation: modelData * 115 * first.legs
+                required property var modelData
+                readonly property real reach: modelData[1] * (scene.launching ? 1 - 0.75 * scene.ramp(4.3, 5.4) : 1)
+                x: -reach; y: gantry.tall - modelData[0]
+                width: reach; height: 2.2
+                color: gantry.steel; antialiasing: true
             }
         }
     }
 
-    // Second stage with the fairing
-    component FalconUpper: Item {
-        property alias flame: upperFlame.power
-        width: 8
-        height: 58
-        Flame { id: upperFlame; scale: 0.7; transformOrigin: Item.Top; anchors.top: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter }
-        Shape {
-            anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                strokeColor: "transparent"
-                fillGradient: LinearGradient {
-                    x1: -1.5; x2: 9.5
-                    GradientStop { position: 0; color: "#a9b0b8" }
-                    GradientStop { position: 0.4; color: "#ffffff" }
-                    GradientStop { position: 1; color: "#a2a9b2" }
-                }
-                PathSvg { path: "M0 58 V33 L-1.8 29 V13 C-1.8 6 1.5 1 4 0 C6.5 1 9.8 6 9.8 13 V29 L8 33 V58 Z" }
-            }
-            ShapePath {
-                strokeColor: "#8b939c"; strokeWidth: 0.7; fillColor: "transparent"
-                PathSvg { path: "M-1.8 29 H9.8 M0 33 H8" }
+    // A part that comes down on its engines. Several can come, each at its own time and place.
+    component Lander: Item {
+        id: lander
+        property real late: 0
+        property real shift: 0
+        // From which side it comes
+        property int from: -1
+        readonly property real time: scene.t - late
+        function r(a, b) { return scene.ramp(a, b, time); }
+        readonly property real length: scene.isShip ? 62 : scene.firstLength
+        visible: scene.landing
+        // Comes from the side and slides to its place at the end. The boosters lean on the air
+        // and glide on it.
+        x: 50 + shift + from * ((scene.starship ? 24 : 14) * (1 - r(12.2, 14.4)) + (scene.isShip ? 0 : 12 * (1 - Math.min(1, time / 12))))
+        y: scene.tall - scene.sinkAt(time) - length
+        width: 12
+        height: length
+        transformOrigin: Item.Bottom
+        rotation: (scene.isShip ? 0 : (from * (scene.starship ? 20 : scene.kind === "glenn" ? 13 : 9) + 2 * Math.sin(time * 1.7)) * (1 - r(11.8, 13)))
+            - from * 5 * r(12.4, 13.1) * (1 - r(13.2, 14.4))
+            - (scene.lost ? scene.toppled : scene.caught || scene.onLand || scene.onDrone ? 0 : 84 * r(16, 18.6))
+        opacity: scene.lost ? 1 - scene.ramp(scene.boom, scene.boom + 0.25) : scene.caught || scene.onLand || scene.onDrone ? 1 : 1 - r(18.4, 20.4)
+        // A lost one has no landing burn worth the name
+        readonly property real burn: r(11.1, 11.6) * (1 - r(15.4, 15.9)) * (scene.lost ? 0.3 : 1.1 - 0.4 * r(12.6, 13.6))
+        Loader {
+            active: !scene.isShip
+            sourceComponent: First {
+                used: true
+                side: scene.twins
+                legs: lander.r(12.9, 14.2)
+                // Falcon and New Glenn also brake with the engines high above, before the thick air
+                flame: scene.starship ? lander.burn : lander.burn * 0.8 + 0.6 * lander.r(3.4, 3.8) * (1 - lander.r(5.2, 5.6))
             }
         }
+        Loader {
+            active: scene.isShip
+            sourceComponent: Ship {
+                // Falls on its belly to brake in the air; the engines swing it upright at the last moment
+                rotation: (3 * Math.sin(lander.time * 1.9) - 86) * (1 - (scene.lost ? 0.6 : 1) * lander.r(11.2, 12.7))
+                heat: 1 - lander.r(4.5, 7.5)
+                flame: lander.burn
+            }
+        }
+    }
+
+    // Orion with its crew gets away from an explosion: the tower on the top pulls it off
+    component Escape: Item {
+        id: away
+        // The height of the capsule at the moment of the explosion
+        property real from: 0
+        readonly property real age: scene.blown
+        readonly property real way: 75 * Math.min(age, 1) ** 2 + 150 * Math.max(0, age - 1)
+        visible: scene.kind === "sls" && age > 0 && opacity > 0
+        x: 51 - 5 * age * age / (1 + 0.25 * age)
+        y: scene.tall - from - 17.4 - way
+        width: 10; height: 17.4
+        rotation: -9 * Math.min(age, 3)
+        opacity: 1 - scene.ramp(scene.boom + 4, scene.boom + 5.5)
+        Repeater {
+            model: [-1, 1]
+            Flame {
+                required property int modelData
+                x: -1 + 1.6 * modelData; y: 7.4
+                rotation: -14 * modelData
+                transformOrigin: Item.Top
+                wide: 0.16; reach: 22
+                hot: "#fffbe8"; middle: "#ffffc45a"; end: "#00ff9040"
+                power: 1 - scene.ramp(scene.boom + 1.5, scene.boom + 2)
+            }
+        }
+        Item { width: 10; height: 17.4; clip: true; Parts.SlsUpper { } }
     }
 
     // The fire and the smoke, see shaders/blast.frag
@@ -389,7 +558,7 @@ Item {
         Item {
             anchors.bottom: parent.bottom
             width: scene.wide
-            height: 215
+            height: scene.spec.need + 10
             Rectangle {
                 width: parent.width; height: parent.height - 84
                 gradient: Gradient {
@@ -454,7 +623,7 @@ Item {
                 id: tower
                 x: 84
                 y: parent.height - 176
-                visible: !scene.falcon && (!scene.landing || scene.caught)
+                visible: scene.starship && (!scene.landing || scene.caught)
                 // 0 = arms open, 1 = closed
                 readonly property real grip: scene.launching ? 1 - scene.ramp(2.5, 4) : scene.landing ? scene.ramp(14, 15.4) : 1
 
@@ -485,8 +654,9 @@ Item {
 
             // Falcon 9 leans on a light frame that falls back at the liftoff
             Shape {
-                visible: scene.falcon && !scene.landing
-                x: 62; y: parent.height - 142
+                visible: (scene.kind === "falcon" || scene.kind === "heavy") && !scene.landing
+                x: scene.kind === "heavy" ? 64.6 : 59.2; y: parent.height - 142
+                transform: Scale { origin.y: 132; xScale: 0.62; yScale: 0.57 }
                 width: 14; height: 132
                 preferredRendererType: Shape.CurveRenderer
                 transformOrigin: Item.Bottom
@@ -501,7 +671,25 @@ Item {
                 }
             }
 
+            Gantry {
+                visible: scene.kind === "glenn" && !scene.landing
+                x: 64.5; y: parent.height - tall - 9
+                tall: 112
+                arms: [[52, 5], [78, 5], [100, 5]]
+            }
+            Gantry {
+                visible: scene.kind === "sls" && !scene.landing
+                x: 71; y: parent.height - tall - 12
+                tall: 126
+                steel: "#59636d"
+                arms: [[86, 10], [98, 12], [109, 12]]
+            }
+
             // Launch mount
+            Rectangle {
+                visible: scene.kind === "sls" && !scene.landing
+                x: 34; y: parent.height - 14; width: 54; height: 6; color: "#59636d"
+            }
             Rectangle {
                 x: 42; y: parent.height - 14; width: 28; height: 4; color: "#2b3947"
                 opacity: tower.opacity
@@ -513,27 +701,28 @@ Item {
             // Going up
             Item {
                 visible: !scene.landing && (scene.blown === 0 || scene.failed)
-                Item {
-                    id: upBooster
-                    property real flame
-                    width: 12
-                    height: scene.boosterLength
-                    Booster { visible: !scene.falcon; flame: parent.flame }
-                    FalconBooster { visible: scene.falcon; x: 2; flame: parent.flame }
-                    readonly property real slowed: scene.apart > 0 ? partSpeed * Math.min(scene.apart, 3.4) ** 2 / 6.8 : 0
-                    x: 50
-                    y: scene.tall - scene.climb - scene.boosterLength + slowed
-                    rotation: -175 * scene.ramp(15.6, 17.8)
-                    opacity: 1 - scene.ramp(18, 20)
-                    flame: !scene.launching ? 0 : scene.t < 15 ? scene.ramp(4, 5.2) * (0.8 + 0.4 * scene.ramp(5.5, 9)) : 0.55 * scene.ramp(17, 17.6) * (1 - scene.ramp(18.6, 19.6))
+                Repeater {
+                    model: scene.sided ? [-1, 1] : []
+                    Side { required property int modelData; direction: modelData }
                 }
-                Item {
+                First {
+                    id: upBooster
+                    readonly property real slowed: scene.apart > 0 ? partSpeed * Math.min(scene.apart, 3.4) ** 2 / 6.8 : 0
+                    // Only some come back; the others tumble and fall
+                    readonly property bool returns: scene.starship || scene.kind === "falcon"
+                    x: 50
+                    y: scene.tall - scene.climb - scene.spec.first + slowed
+                    rotation: (returns || scene.kind === "glenn" ? -175 : -65) * scene.ramp(scene.partAt + 0.6, scene.partAt + 2.8)
+                    opacity: 1 - scene.ramp(scene.partAt + 3, scene.partAt + 5)
+                    flame: !scene.launching ? 0 : scene.t < scene.partAt ? scene.ramp(4, 5.2) * (0.8 + 0.4 * scene.ramp(5.5, 9))
+                        : returns ? 0.55 * scene.ramp(scene.partAt + 2, scene.partAt + 2.6) * (1 - scene.ramp(scene.partAt + 3.6, scene.partAt + 4.6)) : 0
+                }
+                Upper {
                     visible: scene.blown < 0.12
                     x: 50
-                    y: scene.tall - scene.climb - scene.boosterLength - 0.9 * scene.acceleration * scene.apart * scene.apart
-                    Ship { y: -height; visible: !scene.falcon; flame: scene.launching ? 0.75 * scene.ramp(14.7, 15.3) : 0 }
-                    // Falcon lights the second stage only after the stages part
-                    FalconUpper { x: 2; y: -height; visible: scene.falcon; flame: scene.launching ? 0.75 * scene.ramp(15.4, 16) : 0 }
+                    y: scene.tall - scene.climb - scene.spec.first - 0.9 * scene.acceleration * scene.apart * scene.apart - height
+                    // Starship lights the engines before the stages part, the others after that
+                    flame: !scene.launching ? 0 : 0.75 * (scene.starship ? scene.ramp(14.7, 15.3) : scene.ramp(scene.partAt + 0.4, scene.partAt + 1))
                 }
                 // The flash of the hot staging
                 Rectangle {
@@ -541,26 +730,66 @@ Item {
                     x: 56 - r; y: upBooster.y - r
                     width: 2 * r; height: 2 * r; radius: r
                     color: "#ffcf90"
-                    opacity: scene.launching && !scene.falcon ? 0.7 * scene.ramp(14.7, 14.9) * (1 - scene.ramp(15, 16)) : 0
+                    opacity: scene.launching && scene.starship ? 0.7 * scene.ramp(14.7, 14.9) * (1 - scene.ramp(15, 16)) : 0
                 }
             }
-            Smoke { x: 56; y: parent.height; age: scene.launching ? scene.t - 4.2 : 0 }
+            // The thick smoke of the solid boosters stays along the whole way
+            Repeater {
+                model: scene.kind === "sls" && scene.launching ? 46 : 0
+                Rectangle {
+                    required property int index
+                    readonly property real since: 5.5 + (Math.min(scene.sideAt, scene.boom) - 5.5) * index / 46
+                    readonly property real age: scene.t - since
+                    readonly property real gap: scene.climbAt(since + 0.11) - scene.climbAt(since)
+                    readonly property real r: 6 + 9 * (1 - Math.exp(-Math.max(0, age) / 1.8))
+                    x: 56 - r + 2.5 * Math.sin(index * 2.4) - 1.2 * Math.max(0, age)
+                    y: scene.tall - scene.climbAt(since) + 16 - r
+                    width: 2 * r; height: 2 * r + gap; radius: r
+                    color: index % 3 ? "#ece8e2" : "#d3cec8"
+                    opacity: age > 0 ? 0.42 * Math.min(1, age * 5) * (1 - scene.ramp(3, 8.5, age)) : 0
+                    visible: opacity > 0
+                }
+            }
+            Smoke { x: 56; y: parent.height; age: scene.launching ? scene.t - 4.2 : 0; scale: scene.kind === "sls" ? 1.7 : scene.kind === "heavy" ? 1.25 : 1 }
 
             // Rapid unscheduled disassembly: starts in the upper stage and takes the rest with it.
             // Falcon loses the fairing last, like Amos 6; Starship is gone at once, like Ship 36.
-            Shard { visible: scene.falcon && scene.rud && scene.blown > 0; y: scene.tall - 164; height: 32; age: scene.blown - 2.1; across: -7; spin: -30; FalconUpper { x: 2 } }
-            Shard { visible: scene.falcon && scene.rud && scene.blown > 0 && scene.blown < 0.45; y: scene.tall - 132; height: 26; cut: 32; FalconUpper { x: 2 } }
-            Shard { visible: scene.falcon && scene.rud && scene.blown > 0; y: scene.tall - 106; height: 46; age: scene.blown - 1.1; across: -13; spin: -26; FalconBooster { x: 2 } }
-            Shard { visible: scene.falcon && scene.rud && scene.blown > 0; y: scene.tall - 60; height: 46; cut: 46; age: scene.blown - 1.4; across: 5; spin: 14; FalconBooster { x: 2 } }
-            Shard { visible: !scene.falcon && scene.rud && scene.blown > 0; y: scene.tall - 160; height: 25; age: scene.blown; across: -24; up: 52; spin: -120; Ship {} }
-            Shard { visible: !scene.falcon && scene.rud && scene.blown > 0; y: scene.tall - 135; height: 37; cut: 25; age: scene.blown - 0.2; across: 15; up: 12; spin: 55; Ship {} }
-            Shard { visible: !scene.falcon && scene.rud && scene.blown > 0; y: scene.tall - 98; height: 42; age: scene.blown - 0.5; across: -16; spin: -38; Booster {} }
-            Shard { visible: !scene.falcon && scene.rud && scene.blown > 0; y: scene.tall - 56; height: 42; cut: 42; age: scene.blown - 0.7; across: 6; spin: 20; Booster {} }
+            Loader {
+                active: scene.rud && scene.blown > 0
+                width: parent.width; height: parent.height
+                sourceComponent: scene.starship ? starshipShards : otherShards
+            }
+            Component {
+                id: starshipShards
+                Item {
+                    Shard { y: scene.tall - 160; height: 25; age: scene.blown; across: -24; up: 52; spin: -120; Ship {} }
+                    Shard { y: scene.tall - 135; height: 37; cut: 25; age: scene.blown - 0.2; across: 15; up: 12; spin: 55; Ship {} }
+                    Shard { y: scene.tall - 98; height: 42; age: scene.blown - 0.5; across: -16; spin: -38; Booster {} }
+                    Shard { y: scene.tall - 56; height: 42; cut: 42; age: scene.blown - 0.7; across: 6; spin: 20; Booster {} }
+                }
+            }
+            Component {
+                id: otherShards
+                Item {
+                    id: shards
+                    readonly property real first: scene.spec.first
+                    readonly property real nose: scene.spec.upper * 0.62
+                    Shard { visible: scene.kind !== "sls"; y: scene.tall - 14 - shards.first - scene.spec.upper; height: shards.nose; age: scene.blown - 1.9; across: -7; spin: -30; Upper { } }
+                    Shard { visible: scene.blown < 0.45; y: scene.tall - 14 - shards.first - scene.spec.upper + shards.nose; height: scene.spec.upper - shards.nose; cut: shards.nose; Upper { } }
+                    Shard { y: scene.tall - 14 - shards.first; height: shards.first / 2; age: scene.blown - scene.spec.groundAt; across: -13; spin: -26; First { } }
+                    Shard { y: scene.tall - 14 - shards.first / 2; height: shards.first / 2; cut: shards.first / 2; age: scene.blown - scene.spec.groundAt - 0.3; across: 5; spin: 14; First { } }
+                    Shard { visible: scene.sided; x: 36 - 6.4; y: scene.tall - 78; height: 64; age: scene.blown - 0.5; across: -19; up: scene.kind === "sls" ? 34 : 4; spin: -34; Side { x: 0; y: 64 - height; direction: -1 } }
+                    Shard { visible: scene.sided; x: 36 + 6.4; y: scene.tall - 78; height: 64; age: scene.blown - 0.6; across: 17; up: scene.kind === "sls" ? 40 : 6; spin: 40; Side { x: 0; y: 64 - height } }
+                }
+            }
+            Escape { from: (scene.rud ? 14 : scene.blownAt) + scene.spec.first + 10.4; visible: scene.kind === "sls" && (scene.rud || scene.broken) && scene.blown > 0 && opacity > 0 }
 
             // Drone ship
             Shape {
                 visible: scene.onDrone
                 x: 4; y: parent.height - 27
+                // Jacklyn of Blue Origin is longer
+                transform: Scale { origin.x: 52; xScale: scene.kind === "glenn" ? 1.22 : 1 }
                 preferredRendererType: Shape.CurveRenderer
                 ShapePath {
                     strokeColor: "transparent"; fillColor: "#2a323a"
@@ -575,49 +804,24 @@ Item {
                     PathSvg { path: "M36 2.5 H68 V4.5 H36 Z" }
                 }
             }
-            // Landing zone
-            Rectangle {
-                visible: scene.onLand
-                x: 8; y: parent.height - 11; width: 96; height: 4; radius: 1
-                color: "#8a9097"
-                Rectangle { x: 32; width: 32; height: 2; color: "#eef1f3" }
+            // Landing zone; two for the side boosters
+            Repeater {
+                model: !scene.onLand ? [] : scene.twins ? [-25, 25] : [0]
+                Rectangle {
+                    required property real modelData
+                    x: 56 + modelData - width / 2; y: parent.height - 11
+                    width: scene.twins ? 40 : 70; height: 4; radius: 1
+                    color: "#8a9097"
+                    Rectangle { x: parent.width / 2 - 10; width: 20; height: 2; color: "#eef1f3" }
+                }
             }
 
             // Coming down
-            Item {
-                id: down
-                visible: scene.landing
-                readonly property real length: scene.isShip ? 62 : scene.boosterLength
-                // Comes from the side and slides to its place at the end. The boosters lean on the air
-                // and glide on it.
-                x: 50 - (scene.falcon ? 14 : 24) * (1 - scene.ramp(12.2, 14.4)) - (scene.isShip ? 0 : 12 * (1 - Math.min(1, scene.t / 12)))
-                y: scene.tall - scene.sink - length
-                width: 12
-                height: length
-                transformOrigin: Item.Bottom
-                rotation: (scene.isShip ? 0 : ((scene.falcon ? -9 : -20) + 2 * Math.sin(scene.t * 1.7)) * (1 - scene.ramp(11.8, 13)))
-                    + 5 * scene.ramp(12.4, 13.1) * (1 - scene.ramp(13.2, 14.4))
-                    - (scene.lost ? scene.toppled : scene.caught || scene.onLand || scene.onDrone ? 0 : 84 * scene.ramp(16, 18.6))
-                opacity: scene.lost ? 1 - scene.ramp(scene.boom, scene.boom + 0.25) : scene.caught || scene.onLand || scene.onDrone ? 1 : 1 - scene.ramp(18.4, 20.4)
-                // A lost one has no landing burn worth the name
-                readonly property real burn: scene.ramp(11.1, 11.6) * (1 - scene.ramp(15.4, 15.9)) * (scene.lost ? 0.3 : 1.1 - 0.4 * scene.ramp(12.6, 13.6))
-
-                Booster { visible: !scene.isShip && !scene.falcon; flame: down.burn }
-                FalconBooster {
-                    x: 2
-                    visible: scene.falcon
-                    used: true
-                    legs: scene.ramp(12.9, 14.2)
-                    // Falcon also brakes with the engines high above, before the thick air
-                    flame: down.burn * 0.8 + 0.6 * scene.ramp(3.4, 3.8) * (1 - scene.ramp(5.2, 5.6))
-                }
-                Ship {
-                    visible: scene.isShip
-                    // Falls on its belly to brake in the air; the engines swing it upright at the last moment
-                    rotation: (3 * Math.sin(scene.t * 1.9) - 86) * (1 - (scene.lost ? 0.6 : 1) * scene.ramp(11.2, 12.7))
-                    heat: 1 - scene.ramp(4.5, 7.5)
-                    flame: down.burn
-                }
+            Lander { id: down; shift: scene.twins ? -25 : 0 }
+            Loader {
+                active: scene.twins
+                width: parent.width; height: parent.height
+                sourceComponent: Item { Lander { shift: 25; from: 1; late: 0.7 } }
             }
 
             Arm {
@@ -630,23 +834,24 @@ Item {
                 model: scene.boom < Infinity ? 16 : 0
                 age: scene.blown
                 force: scene.rud ? 1 : 0.7
-                from: Qt.point(56, scene.tall - (scene.launching ? scene.blownAt + 40 : scene.rud ? 112 : 44))
+                from: Qt.point(56, scene.tall - (scene.launching ? scene.blownAt + 40 : scene.rud ? (scene.starship ? 112 : 20 + scene.spec.first) : scene.starship ? 44 : 38))
                 floor: scene.tall - (scene.rud ? 9 : 12)
             }
             Blast {
                 visible: !scene.launching && age > 0
                 readonly property real floor: scene.rud ? 8 : scene.onDrone ? 23 : 11
+                readonly property real half: scene.starship ? 38 : 0.6 * scene.spec.first
                 readonly property real tilt: down.rotation * Math.PI / 180
                 x: -stage.x
                 y: scene.tall - floor - height
                 width: scene.wide
                 height: 300
                 age: scene.blown
-                groundAt: scene.act === "falconRud" ? 1.3 : scene.rud ? 0.55 : 0.2
-                power: scene.rud ? (scene.falcon ? 0.9 : 1.1) : scene.isShip ? 0.62 : 0.68
+                groundAt: scene.rud ? scene.spec.groundAt : 0.2
+                power: scene.rud ? scene.spec.power : scene.isShip || scene.kind === "glenn" ? 0.62 : scene.starship ? 0.68 : 0.5
                 base: Qt.point(-16, 8)
-                tip: scene.rud ? Qt.point(-16, scene.falcon ? 108 : 128)
-                    : Qt.point(-16 + 38 * Math.sin(tilt), 8 + 38 * Math.cos(tilt))
+                tip: scene.rud ? Qt.point(-16, scene.starship ? 128 : scene.spec.first + scene.spec.upper * 0.2)
+                    : Qt.point(-16 + half * Math.sin(tilt), 8 + half * Math.cos(tilt))
             }
             // The same in the air; what is left of the speed carries it on for a while
             Blast {
@@ -657,9 +862,9 @@ Item {
                 height: 380
                 age: scene.launching ? scene.blown : 0
                 groundAt: 1000
-                power: scene.broken ? 1.05 : 0.75
+                power: scene.spec.power * (scene.broken ? 0.95 : 0.68)
                 base: Qt.point(-16, 60)
-                tip: Qt.point(-16, scene.broken ? 178 : 112)
+                tip: Qt.point(-16, 60 + (scene.broken ? scene.spec.first + 0.5 * scene.spec.upper : 0.85 * scene.spec.upper))
             }
 
             // The sea
