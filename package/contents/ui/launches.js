@@ -247,7 +247,13 @@ function nextQuestion(flights, seen, listTime, now, jitter = 0) {
                 offer(0, f.id);
             }
         } else if (seen[f.id] !== ALL && !f.lostOnPad && f.asked < f.net + patience(f) && [f.booster, f.sides, f.ship].some(waiting)) {
-            offer(f.asked + (f.asked < f.net + 3 * HOUR && (waiting(f.booster) || waiting(f.sides)) ? 5 * MINUTE : HOUR), f.id);
+            // A Falcon is down 8 or 9 minutes after the launch, and the result is known soon after that
+            const down = f.net + (11 + jitter) * MINUTE;
+            if (["falcon", "heavy"].includes(f.kind) && f.asked < down) {
+                offer(down, f.id);
+            } else {
+                offer(f.asked + (f.asked < f.net + 3 * HOUR && (waiting(f.booster) || waiting(f.sides)) ? 5 * MINUTE : HOUR), f.id);
+            }
         }
     }
     return best;
