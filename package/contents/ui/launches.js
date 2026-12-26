@@ -169,12 +169,17 @@ function landingClip(flight) {
     return rocket + (!part.success ? "Loss" : part.sea ? "Drone" : part.tower && rocket === "falcon" ? "Land" : "Splash");
 }
 
-// Animations to play: everything that has become known since the last time. A flight seen for the
-// first time counts only when it is less than a day old.
-function news(flights, seen, now) {
+// Started while the computer was off or asleep. Such a flight is not played later, nor its landing.
+function missed(flight, since) {
+    return flight.flown && flight.net < since;
+}
+
+// Animations to play: everything that has become known since the last time. The computer has been
+// running without a break since the time "since".
+function news(flights, seen, since) {
     const events = [];
     for (const flight of flights) {
-        const before = flight.id in seen ? seen[flight.id] : now - flight.net < 24 * HOUR ? "" : ALL;
+        const before = missed(flight, since) ? ALL : seen[flight.id] ?? "";
         const known = state(flight);
         const isNew = letter => known.includes(letter) && !before.includes(letter);
         const add = clip => events.push({ clip: clip, name: flight.name });
@@ -201,13 +206,13 @@ function news(flights, seen, now) {
     return events;
 }
 
-function remember(flights, seen, now) {
+function remember(flights, seen, now, since) {
     const result = {};
     for (const flight of flights) {
         const age = now - flight.net;
         // An old launch without details will not be asked about, so there is nothing to play
-        result[flight.id] = flight.detailed ? state(flight) : flight.flown && (age > patience(flight) || !(flight.id in seen) && age > 24 * HOUR) ? ALL
-            : flight.id in seen ? seen[flight.id] : "";
+        result[flight.id] = missed(flight, since) || seen[flight.id] === ALL ? ALL : flight.detailed ? state(flight)
+            : flight.flown && age > patience(flight) ? ALL : seen[flight.id] ?? "";
     }
     return result;
 }
@@ -241,7 +246,7 @@ function nextQuestion(flights, seen, listTime, now, jitter = 0) {
             if (seen[f.id] !== ALL && now - f.net < patience(f)) {
                 offer(0, f.id);
             }
-        } else if (!f.lostOnPad && f.asked < f.net + patience(f) && [f.booster, f.sides, f.ship].some(waiting)) {
+        } else if (seen[f.id] !== ALL && !f.lostOnPad && f.asked < f.net + patience(f) && [f.booster, f.sides, f.ship].some(waiting)) {
             offer(f.asked + (f.asked < f.net + 3 * HOUR && (waiting(f.booster) || waiting(f.sides)) ? 5 * MINUTE : HOUR), f.id);
         }
     }
@@ -249,9 +254,10 @@ function nextQuestion(flights, seen, listTime, now, jitter = 0) {
 }
 
 // The rocket stands on the pad in the last hour before the planned time, and up to three hours after
-// it. Falcons fly so often that they come only 20 minutes before.
-function onPad(flights, now) {
-    return flights.find(f => !f.flown && f.ready && exact(f) && now > f.net - (f.kind === "falcon" ? HOUR / 3 : HOUR) && now < f.net + 3 * HOUR) || null;
+// it. Falcons fly so often that they come only 20 minutes before. After a break the rocket may be gone
+// already, so past the planned time it waits for a new answer.
+function onPad(flights, now, since) {
+    return flights.find(f => !f.flown && f.ready && exact(f) && (f.net > now || f.asked >= since) && now > f.net - (f.kind === "falcon" ? HOUR / 3 : HOUR) && now < f.net + 3 * HOUR) || null;
 }
 
 function next(flights) {

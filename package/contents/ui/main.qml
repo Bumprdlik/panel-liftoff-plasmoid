@@ -51,16 +51,45 @@ PlasmoidItem {
     // Before a launch or a landing the widget opens some room in the panel, so that the rocket does
     // not stand over the other icons, and closes it afterwards
     readonly property bool opened: show.running || starship.waiting
-    // A short panel is probably full, so the rocket asks for less there and does not wait on the pad
+    // How much room the other widgets can give up along the panel, or -1 when it is not known
+    property real spare: -1
     readonly property real length: !panelItem ? 0 : Plasmoid.formFactor === PlasmaCore.Types.Vertical ? panelItem.height : panelItem.width
-    readonly property real mostRoom: Math.max(40, (length - 300) * 0.16) * Math.max(1, starship.size)
-    readonly property bool crowded: starship.fullRoom > 1.4 * mostRoom
-    readonly property real wantedRoom: Math.min(starship.fullRoom, mostRoom)
+    // Half of it, so that the others stay usable; with more the icons of the windows shrink to dots
+    readonly property real mostRoom: spare >= 0 ? spare / 2 : (length - 300) * 0.16 * Math.max(1, starship.size)
+    // Too little to see anything for 20 minutes; the launch itself is short and takes some anyway
+    readonly property bool crowded: mostRoom < 40
+    readonly property real wantedRoom: Math.min(starship.fullRoom, Math.max(40, mostRoom))
     property real room: opened && panelItem !== null ? wantedRoom : 0
     Behavior on room {
         NumberAnimation { duration: 1200; easing.type: Easing.InOutQuad }
     }
     onRoomChanged: arrange()
+
+    // The panel keeps its widgets in a grid with one row or column. Each has a smallest size there, and
+    // what it has above that can be given up. With the own room the sum stays the same when it opens.
+    function measure() {
+        let own = root;
+        while (own.parent && own.parent !== panelItem && own.parent.columnSpacing === undefined) {
+            own = own.parent;
+        }
+        const grid = own.parent;
+        if (!panelItem || !grid || grid.columnSpacing === undefined) {
+            spare = -1;
+            return;
+        }
+        const vertical = Plasmoid.formFactor === PlasmaCore.Types.Vertical;
+        let sum = own.visible ? 0 : -(vertical ? grid.rowSpacing : grid.columnSpacing);
+        for (const item of grid.children) {
+            if (item.visible) {
+                sum += vertical ? item.height - (item === own ? 0 : Math.max(0, item.Layout.minimumHeight))
+                    : item.width - (item === own ? 0 : Math.max(0, item.Layout.minimumWidth));
+            }
+        }
+        // Rounding moves it by a pixel or two, and the rocket should not tremble
+        if (Math.abs(sum - spare) > 4) {
+            spare = Math.max(0, sum);
+        }
+    }
 
     // The ground is at the end of that room and the sky is the rest of the panel, on the longer side
     function arrange() {
@@ -113,6 +142,18 @@ PlasmoidItem {
     property var pad: null
     // Animations waiting to be played
     property var queue: []
+    // Since when the computer has been running without a break; what flew before that is not played
+    property real since: Date.now()
+    property real lastTick: since
+
+    function noticeBreak(now) {
+        // tick() comes every 5 seconds, so a longer gap means that the computer was asleep
+        if (Math.abs(now - lastTick) > 2 * 60000) {
+            since = now;
+            queue = [];
+        }
+        lastTick = now;
+    }
 
     // Takes over what another widget has downloaded, or offers what this one remembers from the last time
     function shareAnswers() {
@@ -130,9 +171,10 @@ PlasmoidItem {
 
     function received(answer) {
         const now = Date.now();
+        noticeBreak(now);
         const seen = JSON.parse(Plasmoid.configuration.seen);
-        queue = queue.concat(Launches.news(answer.flights.filter(wanted), seen, now).map(e => e.clip));
-        Plasmoid.configuration.seen = JSON.stringify(Launches.remember(answer.flights, seen, now));
+        queue = queue.concat(Launches.news(answer.flights.filter(wanted), seen, since).map(e => e.clip));
+        Plasmoid.configuration.seen = JSON.stringify(Launches.remember(answer.flights, seen, now, since));
         // First, so that the launch goes on from the pad
         play();
         Plasmoid.configuration.flights = JSON.stringify(answer.flights);
@@ -146,6 +188,7 @@ PlasmoidItem {
         if (queue.length === 0 || show.running || tasks.fullScreen || panelItem === null) {
             return;
         }
+        measure();
         // From the pad the launch goes on without a break
         // "name@8" starts at the 8th second
         const [act, from] = queue[0].split("@");
@@ -256,7 +299,9 @@ PlasmoidItem {
 
     function tick() {
         const now = Date.now();
-        const standing = Launches.onPad(flights, now);
+        noticeBreak(now);
+        measure();
+        const standing = Launches.onPad(flights, now, since);
         if (standing?.id !== pad?.id) {
             pad = standing;
         }
@@ -315,6 +360,9 @@ PlasmoidItem {
                 } else if (request.status === 0) {
                     // No network yet
                     shared.nextTry = Date.now() + 2 * 60000;
+                } else {
+                    // CelesTrak asks programs to stop after an error; the known orbit is good for two weeks
+                    shared.nextTry = Date.now() + 24 * 3600000;
                 }
             };
             request.open("GET", "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE");

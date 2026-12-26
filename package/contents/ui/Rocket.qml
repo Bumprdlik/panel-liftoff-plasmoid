@@ -596,7 +596,7 @@ Item {
                 Rectangle {
                     required property int index
                     readonly property real depth: (index * 0.381966) % 1
-                    x: (index * 61.8) % scene.wide - width / 2
+                    x: (scene.recovering ? Math.abs(Math.sin(index * 12.9898) * 43758.5453 % 1) * scene.wide : (index * 61.8) % scene.wide) - width / 2
                     y: parent.height - 80 + 68 * depth
                     width: 5 + 11 * depth; height: 0.8 + 0.7 * depth
                     color: "#d9e6ef"
