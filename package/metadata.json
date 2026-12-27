@@ -7,7 +7,7 @@
         "Id": "io.github.bumprdlik.panelspace",
         "License": "GPL-2.0+",
         "Name": "Panel Space",
-        "Version": "0.13"
+        "Version": "1.0"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
     "KPackageStructure": "Plasma/Applet"
