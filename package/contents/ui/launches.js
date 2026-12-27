@@ -259,11 +259,12 @@ function nextQuestion(flights, seen, listTime, now, jitter = 0) {
     return best;
 }
 
-// The rocket stands on the pad in the last hour before the planned time, and up to three hours after
-// it. Falcons fly so often that they come only 20 minutes before. After a break the rocket may be gone
-// already, so past the planned time it waits for a new answer.
+// The rocket stands on the pad from 15 minutes before the planned time to 15 minutes after it. When the
+// launch slips, it comes back before the new time. A time known only to the hour is not enough for that.
+// After a break the rocket may be gone already, so past the planned time it waits for a new answer.
 function onPad(flights, now, since) {
-    return flights.find(f => !f.flown && f.ready && exact(f) && (f.net > now || f.asked >= since) && now > f.net - (f.kind === "falcon" ? HOUR / 3 : HOUR) && now < f.net + 3 * HOUR) || null;
+    return flights.find(f => !f.flown && f.ready && ["Second", "Minute"].includes(f.precision) && (f.net > now || f.asked >= since)
+        && Math.abs(now - f.net) < 15 * MINUTE) || null;
 }
 
 function next(flights) {

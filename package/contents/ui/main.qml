@@ -138,6 +138,8 @@ PlasmoidItem {
     function wanted(flight) {
         return shown[flight.kind ?? "starship"] && !(skipStarlink && flight.kind === "falcon" && /starlink/i.test(flight.name));
     }
+    readonly property bool showPad: Plasmoid.configuration.showPad
+    onShowPadChanged: tick()
     // The flight that is about to start, or null
     property var pad: null
     // Animations waiting to be played
@@ -301,7 +303,7 @@ PlasmoidItem {
         const now = Date.now();
         noticeBreak(now);
         measure();
-        const standing = Launches.onPad(flights, now, since);
+        const standing = showPad ? Launches.onPad(flights, now, since) : null;
         if (standing?.id !== pad?.id) {
             pad = standing;
         }

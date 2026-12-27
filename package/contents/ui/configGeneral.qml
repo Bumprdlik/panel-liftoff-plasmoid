@@ -18,6 +18,7 @@ KCM.SimpleKCM {
     property alias cfg_showSls: showSls.checked
     property alias cfg_showElectron: showElectron.checked
     property alias cfg_skipStarlink: skipStarlink.checked
+    property alias cfg_showPad: showPad.checked
     property alias cfg_placeFromWeather: placeFromWeather.checked
     property alias cfg_place: place.text
     property alias cfg_onlyVisible: onlyVisible.checked
@@ -62,6 +63,10 @@ KCM.SimpleKCM {
         QtControls.CheckBox {
             id: showElectron
             text: i18nc("@option:check", "Electron launches")
+        }
+        QtControls.CheckBox {
+            id: showPad
+            text: i18nc("@option:check", "Rocket waiting on the pad, 15 minutes before the launch")
         }
         RowLayout {
             Kirigami.FormData.label: i18nc("@label:listbox", "Preview:")
