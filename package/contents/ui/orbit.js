@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 .pragma library
 
-// Where a satellite is, from its two-line elements (TLE). This is the standard SGP4 model
+// Where a satellite is, from its orbital elements. This is the standard SGP4 model
 // (Spacetrack Report #3, Vallado's 2006 revision), only the part for orbits under 225 minutes
 // with a perigee above 220 km, which is what a space station needs.
 
@@ -12,39 +12,30 @@ const J2 = 0.001082616;
 const J3 = -0.00000253881;
 const J4 = -0.00000165597;
 
-// "12131-3" means 0.12131e-3
-function exponent(text) {
-    const m = /^\s*([+-]?)(\d+)([+-]\d)\s*$/.exec(text);
-    return m ? parseFloat(m[1] + "0." + m[2] + "e" + m[3]) : 0;
-}
-
-function checksum(line) {
-    let sum = 0;
-    for (const c of line.slice(0, 68)) {
-        sum += c === "-" ? 1 : parseInt(c) || 0;
-    }
-    return line.length >= 69 && sum % 10 === parseInt(line[68]);
-}
-
-// Returns the prepared orbit, or null when the text is not a usable TLE
+// Reads the CSV of CelesTrak, a line with the names (of the OMM standard) and a line with the values.
+// Returns the prepared orbit, or null when the text is something else.
 function parse(text) {
-    const lines = String(text).split(/\r?\n/).map(l => l.replace(/\s+$/, ""));
-    const l1 = lines.find(l => l.startsWith("1 "));
-    const l2 = lines.find(l => l.startsWith("2 "));
-    if (!l1 || !l2 || !checksum(l1) || !checksum(l2)) {
+    const [names, values] = String(text).trim().split(/\r?\n/).map(l => l.split(","));
+    if (!values || values.length !== names.length) {
         return null;
     }
-    const year = parseInt(l1.slice(18, 20));
+    const field = name => values[names.indexOf(name)] ?? "";
+    const number = name => parseFloat(field(name));
+    // Universal time, with more decimals than Date.parse() has to know
+    const time = field("EPOCH");
     const s = {
-        epoch: Date.UTC(year < 57 ? 2000 + year : 1900 + year, 0, 1) + (parseFloat(l1.slice(20, 32)) - 1) * 86400000,
-        bstar: exponent(l1.slice(53, 61)),
-        inclo: parseFloat(l2.slice(8, 16)) * RAD,
-        nodeo: parseFloat(l2.slice(17, 25)) * RAD,
-        ecco: parseFloat("0." + l2.slice(26, 33).trim()),
-        argpo: parseFloat(l2.slice(34, 42)) * RAD,
-        mo: parseFloat(l2.slice(43, 51)) * RAD
+        epoch: Date.parse(time.slice(0, 19) + "Z") + 1000 * parseFloat("0" + time.slice(19)),
+        bstar: number("BSTAR"),
+        inclo: number("INCLINATION") * RAD,
+        nodeo: number("RA_OF_ASC_NODE") * RAD,
+        ecco: number("ECCENTRICITY"),
+        argpo: number("ARG_OF_PERICENTER") * RAD,
+        mo: number("MEAN_ANOMALY") * RAD
     };
-    const kozai = parseFloat(l2.slice(52, 63)) * 2 * Math.PI / 1440;
+    const kozai = number("MEAN_MOTION") * 2 * Math.PI / 1440;
+    if (!Object.values(s).every(isFinite) || !(kozai > 0)) {
+        return null;
+    }
 
     const e = s.ecco;
     const omeosq = 1 - e * e;

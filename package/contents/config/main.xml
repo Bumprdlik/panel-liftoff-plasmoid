@@ -22,8 +22,8 @@
     <entry name="inFront" type="Bool"><default>true</default></entry>
     <!-- Not settings: the place found in the weather widget, and the last orbit with the time of its download -->
     <entry name="weatherPlace" type="String"><default></default></entry>
-    <entry name="tle" type="String"><default></default></entry>
-    <entry name="tleTime" type="String"><default>0</default></entry>
+    <entry name="orbit" type="String"><default></default></entry>
+    <entry name="orbitTime" type="String"><default>0</default></entry>
     <!-- The last known flights, what has been played of them, and the times of the downloads -->
     <entry name="flights" type="String"><default>[]</default></entry>
     <entry name="seen" type="String"><default>{}</default></entry>

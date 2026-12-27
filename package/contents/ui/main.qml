@@ -32,7 +32,7 @@ PlasmoidItem {
 
     readonly property var place: Place.parse(Plasmoid.configuration.placeFromWeather
         ? Plasmoid.configuration.weatherPlace : Plasmoid.configuration.place)
-    readonly property var orbit: Orbit.parse(Plasmoid.configuration.tle)
+    readonly property var orbit: Orbit.parse(Plasmoid.configuration.orbit)
     readonly property int minElevation: Plasmoid.configuration.minElevation
 
     property var passes: []
@@ -341,11 +341,11 @@ PlasmoidItem {
         onTriggered: {
             const now = Date.now();
             const shared = Shared.orbit;
-            if (root.showIss && shared.time > Number(Plasmoid.configuration.tleTime)) {
-                Plasmoid.configuration.tle = shared.text;
-                Plasmoid.configuration.tleTime = String(shared.time);
+            if (root.showIss && shared.time > Number(Plasmoid.configuration.orbitTime)) {
+                Plasmoid.configuration.orbit = shared.text;
+                Plasmoid.configuration.orbitTime = String(shared.time);
             }
-            if (!root.showIss || now < shared.nextTry || now - Number(Plasmoid.configuration.tleTime) < 12 * 3600000) {
+            if (!root.showIss || now < shared.nextTry || now - Number(Plasmoid.configuration.orbitTime) < 12 * 3600000) {
                 return;
             }
             shared.nextTry = now + 2 * 3600000;
@@ -357,8 +357,8 @@ PlasmoidItem {
                 if (request.status === 200 && Orbit.parse(request.responseText)) {
                     shared.text = request.responseText.trim();
                     shared.time = Date.now();
-                    Plasmoid.configuration.tle = shared.text;
-                    Plasmoid.configuration.tleTime = String(shared.time);
+                    Plasmoid.configuration.orbit = shared.text;
+                    Plasmoid.configuration.orbitTime = String(shared.time);
                 } else if (request.status === 0) {
                     // No network yet
                     shared.nextTry = Date.now() + 2 * 60000;
@@ -367,7 +367,7 @@ PlasmoidItem {
                     shared.nextTry = Date.now() + 24 * 3600000;
                 }
             };
-            request.open("GET", "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE");
+            request.open("GET", "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=CSV");
             request.send();
         }
     }
@@ -409,7 +409,7 @@ PlasmoidItem {
             return [i18n("Set your location in the settings to see the ISS")];
         }
         if (passes.length === 0) {
-            return [Plasmoid.configuration.tle === "" ? i18n("Waiting for the orbit of the ISS")
+            return [Plasmoid.configuration.orbit === "" ? i18n("Waiting for the orbit of the ISS")
                 : i18n("No ISS pass in the next day")];
         }
         const lines = [];
