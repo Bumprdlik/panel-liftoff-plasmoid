@@ -62,8 +62,10 @@ not work from the tray.
 
 ## The list
 
-It shows the launches of the next month and the next one of each rocket, as precisely as
-their time is known. It uses what the widget downloads for the animations anyway, so it
+![The list of the next launches, open from the system tray](images/list.png)
+
+It shows the launches of this and the next month and the next one of each rocket, as
+precisely as their time is known. It uses what the widget downloads for the animations anyway, so it
 adds no connections.
 
 ## Internet and privacy

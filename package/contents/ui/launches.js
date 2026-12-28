@@ -106,18 +106,21 @@ function starlink(flight) {
     return flight.kind === "falcon" && /starlink/i.test(flight.name);
 }
 
-// A new list: keeps the details that are already known, and only the flights of the next month and
-// the next one of each rocket. Those marked "later" are only for the list, nothing is asked because
+// A new list: keeps the details that are already known, and only the flights of this and the next
+// month and the next one of each rocket. Those marked "later" are only for the list, nothing is asked because
 // of them.
 function mergeList(old, fresh, now) {
     const kinds = {};
+    // A flight known only to the month has the last day of that month as its date
+    const today = new Date(now);
+    const end = Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 2, 1);
     const isFirst = (f, name) => !f.flown && !(name in kinds) && (kinds[name] = true);
     return fresh.filter(f => {
         const first = isFirst(f, f.kind);
         // Starlink may be left out, so the first of the other Falcons is needed too
         const other = !starlink(f) && isFirst(f, f.kind + " other");
         f.later = !first && f.net >= now + 14 * 24 * HOUR;
-        return first || other || f.net < now + 30 * 24 * HOUR;
+        return first || other || f.net < Math.max(end, now + 14 * 24 * HOUR);
     }).map(f => {
         const known = old.find(o => o.id === f.id && o.detailed);
         return known && f.flown ? Object.assign({}, known, { asked: now, failed: f.failed }) : f;
