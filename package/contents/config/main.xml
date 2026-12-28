@@ -19,6 +19,7 @@
     <entry name="size" type="Int"><default>100</default><min>50</min><max>200</max></entry>
     <entry name="starshipSize" type="Int"><default>100</default><min>50</min><max>170</max></entry>
     <entry name="hideIcon" type="Bool"><default>false</default></entry>
+    <entry name="makeRoom" type="Bool"><default>false</default></entry>
     <entry name="inFront" type="Bool"><default>true</default></entry>
     <!-- Not settings: the place found in the weather widget, and the last orbit with the time of its download -->
     <entry name="weatherPlace" type="String"><default></default></entry>

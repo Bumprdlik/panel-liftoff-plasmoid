@@ -1,4 +1,4 @@
-# Panel Space
+# Panel Liftoff
 
 A KDE Plasma 6 widget that plays real rocket launches and landings in your panel, and lets
 the International Space Station fly through it when it is above you.
@@ -14,8 +14,10 @@ the International Space Station fly through it when it is above you.
 ## How it works
 
 The launch plays a few minutes after the real one, as soon as the database says that it flew,
-and each landing when its result is known. The widget makes some room in the panel for that and
-gives it back afterwards. It is not a live broadcast.
+and each landing when its result is known. It is not a live broadcast.
+
+The rocket flies over the icons and does not move them. If you prefer, the widget makes some
+room for it in the panel and gives it back afterwards.
 
 In a vertical panel the rockets fly up. In a horizontal one the whole scene lies on its
 side and they fly along the panel, towards its longer part.
@@ -41,6 +43,7 @@ A failed launch or landing plays too.
 - your location for the ISS, from the Weather Report widget in the same panel or typed in
 - all ISS passes, or only those that you can see in the sky
 - size of the ISS and of the rockets
+- make room in the panel for the rocket, off by default; turn it on to get the sky and the sea too, as in the pictures
 - in front of the icons or behind them
 - hide the widget's own icon; it shows up again in the panel's edit mode
 
@@ -65,13 +68,13 @@ Thanks to both for keeping the data open.
 From this repository:
 
 ```
-git clone https://github.com/Bumprdlik/panel-space-plasmoid
-cd panel-space-plasmoid
+git clone https://github.com/Bumprdlik/panel-liftoff-plasmoid
+cd panel-liftoff-plasmoid
 ./install.sh
 ```
 
 The script links the widget into `~/.local/share/plasma/plasmoids`, so keep the cloned
-folder. Then right-click a panel → Add or Manage Widgets…, and drag "Panel Space" into
+folder. Then right-click a panel → Add or Manage Widgets…, and drag "Panel Liftoff" into
 the panel.
 
 After an update, log out and back in, or run `systemctl --user restart plasma-plasmashell`.

@@ -22,6 +22,8 @@ Item {
     property bool vertical: true
     property bool mirrored: false
     property real size: 1
+    // The sky and the sea. Without them only a strip of the ground is left, so that the icons under the scene can be seen
+    property bool backdrop: true
 
     readonly property bool broken: act.endsWith("Break")
     readonly property bool failed: act.endsWith("Fail")
@@ -574,6 +576,7 @@ Item {
             width: scene.wide
             height: scene.spec.need + 10
             Rectangle {
+                visible: scene.backdrop
                 width: parent.width; height: parent.height - 84
                 gradient: Gradient {
                     GradientStop { position: 0; color: "#006f8fb4" }
@@ -583,7 +586,7 @@ Item {
                 }
             }
             Rectangle {
-                y: parent.height - 84; width: parent.width; height: 84
+                y: parent.height - height; width: parent.width; height: scene.backdrop ? 84 : 6
                 gradient: Gradient {
                     GradientStop { position: 0; color: "#9db4c6" }
                     GradientStop { position: 0.2; color: "#6d92b1" }
@@ -592,7 +595,7 @@ Item {
             }
             // Glints on the water
             Repeater {
-                model: 26
+                model: scene.backdrop ? 26 : 0
                 Rectangle {
                     required property int index
                     readonly property real depth: (index * 0.381966) % 1
@@ -606,7 +609,7 @@ Item {
             // The beach
             Rectangle {
                 visible: !scene.landing || scene.caught || scene.onLand
-                y: parent.height - 9; width: parent.width; height: 9
+                y: parent.height - height; width: parent.width; height: scene.backdrop ? 9 : 6
                 gradient: Gradient {
                     GradientStop { position: 0; color: "#a59a83" }
                     GradientStop { position: 1; color: "#6e6553" }
@@ -615,7 +618,7 @@ Item {
             // Next to the fire everything else looks dark
             Rectangle {
                 anchors.fill: parent
-                visible: scene.blown > 0 && !scene.launching
+                visible: scene.backdrop && scene.blown > 0 && !scene.launching
                 opacity: scene.ramp(scene.boom, scene.boom + 0.2) * (1 - scene.ramp(scene.boom + 2.2, scene.boom + 6.5))
                 gradient: Gradient {
                     GradientStop { position: 0; color: "#00201008" }

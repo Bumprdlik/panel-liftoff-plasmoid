@@ -48,18 +48,21 @@ PlasmoidItem {
     readonly property bool showIss: Plasmoid.configuration.showIss
     onShowIssChanged: plan()
 
-    // Before a launch or a landing the widget opens some room in the panel, so that the rocket does
-    // not stand over the other icons, and closes it afterwards
+    // Whether something is played over the panel now
     readonly property bool opened: show.running || starship.waiting
+    // The rocket flies over the icons from the end of the panel, or the widget opens some room for it
+    // and closes it afterwards
+    readonly property bool makeRoom: Plasmoid.configuration.makeRoom
+    onMakeRoomChanged: arrange()
     // How much room the other widgets can give up along the panel, or -1 when it is not known
     property real spare: -1
     readonly property real length: !panelItem ? 0 : Plasmoid.formFactor === PlasmaCore.Types.Vertical ? panelItem.height : panelItem.width
     // Half of it, so that the others stay usable; with more the icons of the windows shrink to dots
     readonly property real mostRoom: spare >= 0 ? spare / 2 : (length - 300) * 0.16 * Math.max(1, starship.size)
     // Too little to see anything for 20 minutes; the launch itself is short and takes some anyway
-    readonly property bool crowded: mostRoom < 40
-    readonly property real wantedRoom: Math.min(starship.fullRoom, Math.max(40, mostRoom))
-    property real room: opened && panelItem !== null ? wantedRoom : 0
+    readonly property bool crowded: makeRoom && mostRoom < 40
+    readonly property real wantedRoom: Math.min(starship.fullRoom, makeRoom ? Math.max(40, mostRoom) : length / 2)
+    property real room: opened && makeRoom && panelItem !== null ? wantedRoom : 0
     Behavior on room {
         NumberAnimation { duration: 1200; easing.type: Easing.InOutQuad }
     }
@@ -99,6 +102,16 @@ PlasmoidItem {
         const w = panelItem.width;
         const h = panelItem.height;
         const at = root.mapToItem(panelItem, 0, 0);
+        if (!makeRoom) {
+            // From the nearer end; a hidden widget has no place in the panel, so from the right one
+            starship.limit = wantedRoom;
+            starship.mirrored = !root.visible || at.x + root.width / 2 > w / 2;
+            starship.x = 0;
+            starship.y = 0;
+            starship.width = w;
+            starship.height = h;
+            return;
+        }
         let sky = Qt.rect(0, 0, w, h);
         // Not everything that it asked for has to be there, a full panel pushes it over the edge
         const vertical = Plasmoid.formFactor === PlasmaCore.Types.Vertical;
@@ -199,7 +212,7 @@ PlasmoidItem {
         starship.start = Number(from ?? 0);
         queue = queue.slice(1);
         starship.progress = (fromPad ? 1.2 : starship.start) / starship.duration;
-        opening.duration = fromPad ? 0 : 1300;
+        opening.duration = fromPad || !makeRoom ? 0 : 1300;
         show.restart();
     }
 
@@ -426,7 +439,7 @@ PlasmoidItem {
     preferredRepresentation: compactRepresentation
 
     // A hidden widget takes no room in the panel but keeps running; Plasma shows it in the edit mode
-    Plasmoid.status: inPanel && Plasmoid.configuration.hideIcon && !opened && room <= 0 ? PlasmaCore.Types.HiddenStatus : PlasmaCore.Types.ActiveStatus
+    Plasmoid.status: inPanel && Plasmoid.configuration.hideIcon && !(opened && makeRoom) && room <= 0 ? PlasmaCore.Types.HiddenStatus : PlasmaCore.Types.ActiveStatus
 
     compactRepresentation: MouseArea {
         // Along the panel: the icon, or the room for the rocket
@@ -527,7 +540,7 @@ PlasmoidItem {
         z: Plasmoid.configuration.inFront ? 1000 : -1
         clip: true
         // On the pad it shows up when the room is ready
-        opacity: waiting && root.room < root.wantedRoom * 0.98 ? 0 : 1
+        opacity: waiting && root.makeRoom && root.room < root.wantedRoom * 0.98 ? 0 : 1
         Behavior on opacity {
             enabled: starship.waiting
             NumberAnimation { duration: 900 }
@@ -535,6 +548,7 @@ PlasmoidItem {
         visible: root.panelItem !== null && (show.running || waiting)
         vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
         size: Plasmoid.configuration.starshipSize / 100
+        backdrop: root.makeRoom
         standing: waiting
         padKind: root.pad?.kind ?? "starship"
         t: waiting ? 0 : progress * duration

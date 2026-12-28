@@ -25,6 +25,7 @@ KCM.SimpleKCM {
     property alias cfg_minElevation: minElevation.value
     property alias cfg_size: size.value
     property alias cfg_starshipSize: starshipSize.value
+    property alias cfg_makeRoom: makeRoom.checked
     property alias cfg_inFront: inFront.checked
     property alias cfg_hideIcon: hideIcon.checked
 
@@ -195,6 +196,10 @@ KCM.SimpleKCM {
             QtControls.Label {
                 text: i18nc("@label percentage", "%1 %", starshipSize.value)
             }
+        }
+        QtControls.CheckBox {
+            id: makeRoom
+            text: i18nc("@option:check", "Make room in the panel for the rocket")
         }
         QtControls.CheckBox {
             id: inFront
