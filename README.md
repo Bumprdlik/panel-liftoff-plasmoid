@@ -40,7 +40,7 @@ A failed launch or landing plays too.
 - which rockets to show; Starlink flights of Falcon 9 are left out by default
 - the rocket waiting on its pad from 15 minutes before the launch, off by default
 - a preview of every animation (clicking the widget's icon plays the main ones too)
-- your location for the ISS, from the Weather Report widget in the same panel or typed in
+- the place for which the ISS passes are calculated; the rockets do not need it. By default it is the weather station set in Plasma's Weather Report widget, not your own location; that widget has to be in the same panel or its system tray. You can turn this off and type in latitude and longitude instead. With no place set, only the ISS does not fly
 - all ISS passes, or only those that you can see in the sky
 - size of the ISS and of the rockets
 - make room in the panel for the rocket, off by default; turn it on to get the sky and the sea too, as in the pictures
