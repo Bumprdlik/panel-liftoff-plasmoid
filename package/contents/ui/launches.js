@@ -102,15 +102,22 @@ function simplify(text, now) {
     return flights;
 }
 
-// A new list: keeps the details that are already known, and only the flights that matter soon
+function starlink(flight) {
+    return flight.kind === "falcon" && /starlink/i.test(flight.name);
+}
+
+// A new list: keeps the details that are already known, and only the flights of the next month and
+// the next one of each rocket. Those marked "later" are only for the list, nothing is asked because
+// of them.
 function mergeList(old, fresh, now) {
     const kinds = {};
+    const isFirst = (f, name) => !f.flown && !(name in kinds) && (kinds[name] = true);
     return fresh.filter(f => {
-        const first = !f.flown && !(f.kind in kinds);
-        if (first) {
-            kinds[f.kind] = true;
-        }
-        return first || f.net < now + 14 * 24 * HOUR;
+        const first = isFirst(f, f.kind);
+        // Starlink may be left out, so the first of the other Falcons is needed too
+        const other = !starlink(f) && isFirst(f, f.kind + " other");
+        f.later = !first && f.net >= now + 14 * 24 * HOUR;
+        return first || other || f.net < now + 30 * 24 * HOUR;
     }).map(f => {
         const known = old.find(o => o.id === f.id && o.detailed);
         return known && f.flown ? Object.assign({}, known, { asked: now, failed: f.failed }) : f;
@@ -118,7 +125,10 @@ function mergeList(old, fresh, now) {
 }
 
 function mergeOne(old, fresh) {
-    return old.map(o => fresh.find(f => f.id === o.id) ?? o);
+    return old.map(o => {
+        const f = fresh.find(f => f.id === o.id);
+        return f ? Object.assign(f, { later: o.later }) : o;
+    });
 }
 
 function exact(flight) {
@@ -229,7 +239,7 @@ function nextQuestion(flights, seen, listTime, now, jitter = 0) {
     };
     for (const f of flights) {
         if (!f.flown) {
-            if (!exact(f)) {
+            if (!exact(f) || f.later) {
                 continue;
             }
             offer(listTime + (6 - jitter) * HOUR, null);
@@ -267,6 +277,18 @@ function onPad(flights, now, since) {
         && Math.abs(now - f.net) < 15 * MINUTE) || null;
 }
 
+// An answer about one flight may have moved it, so sort them again
+function upcoming(flights) {
+    return flights.filter(f => !f.flown).sort((a, b) => a.net - b.net);
+}
+
 function next(flights) {
-    return flights.find(f => !f.flown) || null;
+    return upcoming(flights)[0] || null;
+}
+
+// How long until the launch, in the two largest units: [days, hours, minutes]; null when the day is
+// not known or the time is over
+function countdown(flight, now) {
+    const left = Math.ceil((flight.net - now) / MINUTE);
+    return !exact(flight) || left <= 0 ? null : [Math.floor(left / 1440), Math.floor(left / 60) % 24, left % 60];
 }

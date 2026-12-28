@@ -17,6 +17,8 @@ PlasmoidItem {
 
     readonly property bool inPanel: Plasmoid.formFactor === PlasmaCore.Types.Vertical
         || Plasmoid.formFactor === PlasmaCore.Types.Horizontal
+    // In the system tray, which is in the panel but draws its own frame and heading around its widgets
+    readonly property bool inTray: (Plasmoid.containmentDisplayHints & PlasmaCore.Types.ContainmentDrawsPlasmoidHeading) !== 0
     // The item of the whole panel, or null when the widget is not in a panel
     property Item panelItem: null
     // The object with the data inside Plasma's weather widget; it knows the place
@@ -52,7 +54,7 @@ PlasmoidItem {
     readonly property bool opened: show.running || starship.waiting
     // The rocket flies over the icons from the end of the panel, or the widget opens some room for it
     // and closes it afterwards
-    readonly property bool makeRoom: Plasmoid.configuration.makeRoom
+    readonly property bool makeRoom: Plasmoid.configuration.makeRoom && !inTray
     onMakeRoomChanged: arrange()
     // How much room the other widgets can give up along the panel, or -1 when it is not known
     property real spare: -1
@@ -149,7 +151,7 @@ PlasmoidItem {
     onFlightsChanged: Qt.callLater(tick)
 
     function wanted(flight) {
-        return shown[flight.kind ?? "starship"] && !(skipStarlink && flight.kind === "falcon" && /starlink/i.test(flight.name));
+        return shown[flight.kind ?? "starship"] && !(skipStarlink && Launches.starlink(flight));
     }
     readonly property bool showPad: Plasmoid.configuration.showPad
     onShowPadChanged: tick()
@@ -286,7 +288,7 @@ PlasmoidItem {
         id: tasks
         property bool fullScreen: false
         filterByScreen: true
-        screenGeometry: Plasmoid.containment.screenGeometry
+        screenGeometry: (root.panelItem?.plasmoid ?? Plasmoid.containment)?.screenGeometry ?? Qt.rect(0, 0, 0, 0)
         filterByCurrentVirtualDesktop: true
         filterMinimized: true
         groupMode: TaskManager.TasksModel.GroupDisabled
@@ -388,21 +390,25 @@ PlasmoidItem {
     function when(ms) {
         const date = new Date(ms);
         const time = date.toLocaleTimeString(Qt.locale(), Locale.ShortFormat);
+        // The weekday alone is enough only for the next few days
         return date.toDateString() === new Date().toDateString() ? time
-            : i18nc("@info:tooltip weekday and time", "%1 %2", date.toLocaleDateString(Qt.locale(), "ddd"), time);
+            : i18nc("@info:tooltip day and time", "%1 %2", ms - Date.now() < 6 * 86400000 ? date.toLocaleDateString(Qt.locale(), "ddd") : date.toLocaleDateString(Qt.locale(), Locale.LongFormat), time);
     }
 
-    toolTipMainText: Plasmoid.title
     function flightTime(flight) {
         if (Launches.exact(flight)) {
             return when(flight.net);
         }
         // The rest is in universal time, so that "January 31" does not become February
         const date = new Date(flight.net + new Date(flight.net).getTimezoneOffset() * 60000);
-        return flight.precision === "Day" ? date.toLocaleDateString(Qt.locale(), Locale.ShortFormat)
-            : flight.precision === "Month" ? date.toLocaleDateString(Qt.locale(), "MMMM yyyy") : date.toLocaleDateString(Qt.locale(), "yyyy");
+        const quarter = /^Quarter (\d)/.exec(flight.precision);
+        return ["Day", "Morning", "Afternoon"].includes(flight.precision) ? date.toLocaleDateString(Qt.locale(), Locale.LongFormat)
+            : ["Week", "Month"].includes(flight.precision) ? Qt.locale().standaloneMonthName(date.getMonth()) + " " + date.getFullYear()
+            : quarter ? i18nc("quarter of a year", "Q%1 %2", quarter[1], date.toLocaleDateString(Qt.locale(), "yyyy"))
+            : date.toLocaleDateString(Qt.locale(), "yyyy");
     }
 
+    toolTipMainText: Plasmoid.title
     toolTipSubText: {
         const lines = [];
         if (showIss) {
@@ -413,7 +419,6 @@ PlasmoidItem {
             lines.push(pad ? i18n("%1 is on the pad, planned for %2", flight.name, flightTime(flight))
                 : i18nc("name of the flight: planned time", "%1: %2", flight.name, flightTime(flight)));
         }
-        lines.push(i18n("Click for a preview"));
         return lines.join("\n");
     }
 
@@ -436,10 +441,11 @@ PlasmoidItem {
         }
         return lines;
     }
-    preferredRepresentation: compactRepresentation
+    // The system tray opens the list only for a widget that leaves this empty
+    preferredRepresentation: inPanel && !inTray ? compactRepresentation : null
 
-    // A hidden widget takes no room in the panel but keeps running; Plasma shows it in the edit mode
-    Plasmoid.status: inPanel && Plasmoid.configuration.hideIcon && !(opened && makeRoom) && room <= 0 ? PlasmaCore.Types.HiddenStatus : PlasmaCore.Types.ActiveStatus
+    // The tray has its own settings for hiding icons. Elsewhere a hidden widget takes no room in the panel but keeps running; Plasma shows it in the edit mode
+    Plasmoid.status: inPanel && !inTray && Plasmoid.configuration.hideIcon && !(opened && makeRoom) && room <= 0 ? PlasmaCore.Types.HiddenStatus : PlasmaCore.Types.ActiveStatus
 
     compactRepresentation: MouseArea {
         // Along the panel: the icon, or the room for the rocket
@@ -449,15 +455,9 @@ PlasmoidItem {
         Layout.minimumHeight: Plasmoid.formFactor === PlasmaCore.Types.Vertical ? smallest : 0
         Layout.maximumWidth: Plasmoid.formFactor === PlasmaCore.Types.Horizontal ? largest : Infinity
         Layout.maximumHeight: Plasmoid.formFactor === PlasmaCore.Types.Vertical ? largest : Infinity
-        property int shown: 0
-        // Another one with each click
-        onClicked: {
-            const all = (root.showIss ? ["iss"] : []).concat(["starshipLaunch", "boosterCatch", "shipCatch", "falconLaunch", "falconDrone", "falconLand",
-                "heavyLaunch", "heavySides", "glennLaunch", "glennDrone", "slsLaunch", "electronLaunch", "electronDrop"].filter(clip => root.shown[Launches.kindOf(clip)]));
-            if (all.length > 0) {
-                root.startPreview(all[shown++ % all.length]);
-            }
-        }
+        property bool wasExpanded: false
+        onPressed: wasExpanded = root.expanded
+        onClicked: root.expanded = !wasExpanded
         Iss {
             anchors.centerIn: parent
             width: Math.min(parent.width, parent.height, Kirigami.Units.iconSizes.medium)
@@ -466,7 +466,15 @@ PlasmoidItem {
             opacity: root.room > 0 ? 0 : 1
         }
     }
-    fullRepresentation: Item { }
+    fullRepresentation: Schedule {
+        flights: Launches.upcoming(root.flights)
+        updated: Number(Plasmoid.configuration.listTime)
+        anyRocket: Object.values(root.shown).includes(true)
+        iss: root.showIss ? root.issLines() : []
+        timeOf: root.flightTime
+        inTray: root.inTray
+        opened: root.expanded || !root.inPanel
+    }
 
     NumberAnimation {
         id: preview
@@ -555,18 +563,26 @@ PlasmoidItem {
     }
 
     // Plasma has no API for drawing over a panel, so find the panel's own item among the parents:
-    // it is the nearest one that belongs to another plasmoid, the panel itself.
+    // it is the nearest one that belongs to another plasmoid, the panel itself. The system tray in
+    // between does not count, and its icons behind the arrow are in a window that hangs on the panel.
     function findPanel() {
-        let item = root.parent;
+        let item = inPanel ? root.parent : null;
         while (item) {
-            if (item.plasmoid && item.plasmoid !== root.plasmoid) {
+            if (item.plasmoid && item.plasmoid !== root.plasmoid && !/systemtray/.test(item.plasmoid.pluginName)) {
                 break;
             }
-            item = item.parent;
+            item = item.parent ?? item.Window.window?.visualParent ?? null;
         }
-        panelItem = inPanel ? item : null;
+        // An icon that moves behind the arrow of the tray has no window until the tray opens; the panel
+        // is still the same
+        if (item || !inTray) {
+            panelItem = item;
+        }
         return panelItem !== null;
     }
+
+    // Behind the arrow the panel is not known before the tray opens for the first time
+    onParentChanged: if (inTray && panelItem === null) Qt.callLater(findPanel)
 
     Timer {
         property int tries: 0

@@ -8,6 +8,7 @@ the International Space Station fly through it when it is above you.
 - **Rockets**: Starship, Falcon 9, Falcon Heavy, New Glenn, SLS and Electron
 - **Landings**: on land, on a drone ship, in the arms of the tower, on a parachute, or not at all
 - **ISS**: crosses the panel for as long as it really crosses your sky
+- **List of the next launches**: click the icon, in the panel or in the system tray
 
 ![Each rocket in its own panel](images/hero.png)
 
@@ -39,7 +40,7 @@ A failed launch or landing plays too.
 
 - which rockets to show; Starlink flights of Falcon 9 are left out by default
 - the rocket waiting on its pad from 15 minutes before the launch, off by default
-- a preview of every animation (clicking the widget's icon plays the main ones too)
+- a preview of every animation
 - the place for which the ISS passes are calculated; the rockets do not need it. By default it is the weather station set in Plasma's Weather Report widget, not your own location; that widget has to be in the same panel or its system tray. You can turn this off and type in latitude and longitude instead. With no place set, only the ISS does not fly
 - all ISS passes, or only those that you can see in the sky
 - size of the ISS and of the rockets
@@ -48,6 +49,22 @@ A failed launch or landing plays too.
 - hide the widget's own icon; it shows up again in the panel's edit mode
 
 Rockets wait while a fullscreen window covers the monitor with the panel.
+
+## In the system tray
+
+Right-click the arrow of the system tray → Configure System Tray… → Entries, and turn on
+"Panel Liftoff". Then remove it from the panel, or everything plays twice. The rockets still
+fly through the whole panel. The widget in the tray has its own settings.
+
+Keep the icon visible: when it is set to be always hidden behind the arrow, nothing plays
+until you open the tray for the first time after logging in. Making room in the panel does
+not work from the tray.
+
+## The list
+
+It shows the launches of the next month and the next one of each rocket, as precisely as
+their time is known. It uses what the widget downloads for the animations anyway, so it
+adds no connections.
 
 ## Internet and privacy
 
@@ -75,7 +92,7 @@ cd panel-liftoff-plasmoid
 
 The script links the widget into `~/.local/share/plasma/plasmoids`, so keep the cloned
 folder. Then right-click a panel → Add or Manage Widgets…, and drag "Panel Liftoff" into
-the panel.
+the panel, or turn it on in the system tray.
 
 After an update, log out and back in, or run `systemctl --user restart plasma-plasmashell`.
 Until then Plasma keeps running the old version.

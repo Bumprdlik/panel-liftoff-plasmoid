@@ -7,6 +7,7 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.kcmutils as KCM
 import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
 import "place.js" as Place
 
 KCM.SimpleKCM {
@@ -28,6 +29,9 @@ KCM.SimpleKCM {
     property alias cfg_makeRoom: makeRoom.checked
     property alias cfg_inFront: inFront.checked
     property alias cfg_hideIcon: hideIcon.checked
+
+    // The system tray has its own settings for hiding icons and gives no room to its widgets
+    readonly property bool inTray: (Plasmoid.containmentDisplayHints & PlasmaCore.Types.ContainmentDrawsPlasmoidHeading) !== 0
 
     Kirigami.FormLayout {
         QtControls.CheckBox {
@@ -199,6 +203,7 @@ KCM.SimpleKCM {
         }
         QtControls.CheckBox {
             id: makeRoom
+            visible: !inTray
             text: i18nc("@option:check", "Make room in the panel for the rocket")
         }
         QtControls.CheckBox {
@@ -207,10 +212,11 @@ KCM.SimpleKCM {
         }
         QtControls.CheckBox {
             id: hideIcon
+            visible: !inTray
             text: i18nc("@option:check", "Hide the icon of this widget")
         }
         QtControls.Label {
-            visible: hideIcon.checked
+            visible: hideIcon.checked && !inTray
             Layout.maximumWidth: Kirigami.Units.gridUnit * 18
             wrapMode: Text.WordWrap
             font: Kirigami.Theme.smallFont
