@@ -182,9 +182,18 @@ function landingClip(flight) {
     return rocket + (!part.success ? "Loss" : part.sea ? "Drone" : part.tower && rocket === "falcon" ? "Land" : "Splash");
 }
 
-// Started while the computer was off or asleep. Such a flight is not played later, nor its landing.
+// What of a flight happened while the computer was off or asleep, as in state(). That is not played later. A first
+// stage is down about 9 minutes after the launch, Starship itself after 66, and the results come a little later;
+// so who wakes the computer up in the meantime still sees the landing.
 function missed(flight, since) {
-    return flight.flown && flight.net < since;
+    if (!flight.flown || flight.net >= since) {
+        return "";
+    }
+    return "LF" + (flight.net + 20 * MINUTE < since ? "TB" : "") + (flight.net + 80 * MINUTE < since ? "S" : "");
+}
+
+function both(some, others) {
+    return Array.from(ALL).filter(letter => some.includes(letter) || others.includes(letter)).join("");
 }
 
 // Animations to play: everything that has become known since the last time. The computer has been
@@ -192,7 +201,7 @@ function missed(flight, since) {
 function news(flights, seen, since) {
     const events = [];
     for (const flight of flights) {
-        const before = missed(flight, since) ? ALL : seen[flight.id] ?? "";
+        const before = both(missed(flight, since), seen[flight.id] ?? "");
         const known = state(flight);
         const isNew = letter => known.includes(letter) && !before.includes(letter);
         const add = clip => events.push({ clip: clip, name: flight.name });
@@ -224,8 +233,8 @@ function remember(flights, seen, now, since) {
     for (const flight of flights) {
         const age = now - flight.net;
         // An old launch without details will not be asked about, so there is nothing to play
-        result[flight.id] = missed(flight, since) || seen[flight.id] === ALL ? ALL : flight.detailed ? state(flight)
-            : flight.flown && age > patience(flight) ? ALL : seen[flight.id] ?? "";
+        result[flight.id] = seen[flight.id] === ALL || (flight.flown && !flight.detailed && age > patience(flight)) ? ALL
+            : both(missed(flight, since), flight.detailed ? state(flight) : seen[flight.id] ?? "");
     }
     return result;
 }
