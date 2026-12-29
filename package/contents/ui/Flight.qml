@@ -55,7 +55,9 @@ Item {
     readonly property var camera: course.camera(t)
     readonly property real ground: tall - 46 - covered / unit
     // It appears on the wallpaper and fades away again
-    readonly property real shown: standing ? 1 : ramp(start, start + 1.6) * (1 - ramp(duration - 2, duration))
+    property real standingShown: 0
+    NumberAnimation on standingShown { running: all.standing; to: 1; duration: 1600 }
+    readonly property real shown: standing ? standingShown : ramp(start, start + 1.6) * (1 - ramp(duration - 2, duration))
 
     clip: true
 

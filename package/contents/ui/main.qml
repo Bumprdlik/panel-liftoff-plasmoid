@@ -182,7 +182,7 @@ PlasmoidItem {
     function wanted(flight) {
         return shown[flight.kind ?? "starship"] && !(skipStarlink && Launches.starlink(flight));
     }
-    readonly property bool showPad: Plasmoid.configuration.showPad
+    readonly property bool showPad: onDesktop ? Plasmoid.configuration.showPadOnDesktop : Plasmoid.configuration.showPad
     onShowPadChanged: tick()
     // The flight that is about to start, or null
     property var pad: null
