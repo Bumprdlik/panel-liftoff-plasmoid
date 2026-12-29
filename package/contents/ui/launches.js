@@ -182,11 +182,12 @@ function landingClip(flight) {
     return rocket + (!part.success ? "Loss" : part.sea ? "Drone" : part.tower && rocket === "falcon" ? "Land" : "Splash");
 }
 
-// What of a flight happened while the computer was off or asleep, as in state(). That is not played later. A first
-// stage is down about 9 minutes after the launch, Starship itself after 66, and the results come a little later;
-// so who wakes the computer up in the meantime still sees the landing.
+// What of a flight happened while the computer was off or asleep, as in state(). That is not played later.
+// A launch is confirmed, and so played, up to about 4 minutes after it even when the computer was on. A first
+// stage is down about 9 minutes after the launch, Starship itself after 66, and the results come a little
+// later. So who wakes the computer up in the meantime sees what is left of the flight.
 function missed(flight, since) {
-    if (!flight.flown || flight.net >= since) {
+    if (!flight.flown || flight.net + 4 * MINUTE >= since) {
         return "";
     }
     return "LF" + (flight.net + 20 * MINUTE < since ? "TB" : "") + (flight.net + 80 * MINUTE < since ? "S" : "");
