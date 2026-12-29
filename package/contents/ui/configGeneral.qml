@@ -29,12 +29,15 @@ KCM.SimpleKCM {
     property alias cfg_makeRoom: makeRoom.checked
     property alias cfg_inFront: inFront.checked
     property alias cfg_hideIcon: hideIcon.checked
+    property alias cfg_showList: showList.checked
 
     // The system tray has its own settings for hiding icons and gives no room to its widgets
     readonly property bool inTray: (Plasmoid.containmentDisplayHints & PlasmaCore.Types.ContainmentDrawsPlasmoidHeading) !== 0
 
     // The whole flight over the wallpaper, so far only of Falcon 9; the rest is in the list
     readonly property bool onDesktop: Plasmoid.formFactor === PlasmaCore.Types.Planar
+    // The other rockets and the ISS mean nothing on the desktop without the list
+    readonly property bool listed: !onDesktop || showList.checked
 
     Kirigami.FormLayout {
         QtControls.Label {
@@ -44,16 +47,32 @@ KCM.SimpleKCM {
             text: i18nc("@info", "On the desktop the whole flight of a Falcon 9 plays over the wallpaper, about 12 minutes after the real launch, when the landing is known. It waits while a window covers the desktop. The other rockets and the ISS are only in the list.")
         }
         QtControls.CheckBox {
+            id: showList
+            visible: onDesktop
+            Kirigami.FormData.label: i18nc("@title:group", "On the desktop:")
+            text: i18nc("@option:check", "Show the list of launches")
+        }
+        QtControls.Label {
+            visible: onDesktop && !showList.checked
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 18
+            wrapMode: Text.WordWrap
+            font: Kirigami.Theme.smallFont
+            text: i18nc("@info", "To get back to these settings, right-click the desktop and enter the edit mode; the widget shows up there.")
+        }
+        QtControls.CheckBox {
             id: showIss
+            visible: listed
             Kirigami.FormData.label: i18nc("@title:group", "Show:")
             text: i18nc("@option:check", "ISS when it flies over you")
         }
         QtControls.CheckBox {
             id: showStarship
+            visible: listed
             text: i18nc("@option:check", "Starship launches and landings")
         }
         QtControls.CheckBox {
             id: showFalcon
+            Kirigami.FormData.label: listed ? "" : showIss.Kirigami.FormData.label
             text: i18nc("@option:check", "Falcon 9 launches and landings")
         }
         QtControls.CheckBox {
@@ -64,18 +83,22 @@ KCM.SimpleKCM {
         }
         QtControls.CheckBox {
             id: showHeavy
+            visible: listed
             text: i18nc("@option:check", "Falcon Heavy launches and landings")
         }
         QtControls.CheckBox {
             id: showGlenn
+            visible: listed
             text: i18nc("@option:check", "New Glenn launches and landings")
         }
         QtControls.CheckBox {
             id: showSls
+            visible: listed
             text: i18nc("@option:check", "SLS launches")
         }
         QtControls.CheckBox {
             id: showElectron
+            visible: listed
             text: i18nc("@option:check", "Electron launches")
         }
         QtControls.CheckBox {
@@ -145,11 +168,12 @@ KCM.SimpleKCM {
 
         QtControls.CheckBox {
             id: placeFromWeather
+            visible: listed
             Kirigami.FormData.label: i18nc("@title:group", "Location:")
             text: i18nc("@option:check", "From the Weather Report widget")
         }
         QtControls.Label {
-            visible: placeFromWeather.checked
+            visible: listed && placeFromWeather.checked
             Layout.maximumWidth: Kirigami.Units.gridUnit * 18
             wrapMode: Text.WordWrap
             font: Kirigami.Theme.smallFont
@@ -159,12 +183,12 @@ KCM.SimpleKCM {
         }
         QtControls.TextField {
             id: place
-            visible: !placeFromWeather.checked
+            visible: listed && !placeFromWeather.checked
             Layout.minimumWidth: Kirigami.Units.gridUnit * 14
             placeholderText: "51.4769N, 0.0005W"
         }
         QtControls.Label {
-            visible: !placeFromWeather.checked
+            visible: listed && !placeFromWeather.checked
             font: Kirigami.Theme.smallFont
             readonly property var found: Place.parse(place.text)
             readonly property string latitude: found ? Math.abs(found.latitude).toFixed(2) + "° " + (found.latitude < 0 ? "S" : "N") : ""
@@ -177,10 +201,12 @@ KCM.SimpleKCM {
 
         QtControls.CheckBox {
             id: onlyVisible
+            visible: listed
             Kirigami.FormData.label: i18nc("@title:group", "ISS:")
             text: i18nc("@option:check", "Only passes you can really see in the sky")
         }
         RowLayout {
+            visible: listed
             Kirigami.FormData.label: i18nc("@label:slider", "At least above the horizon:")
             QtControls.Slider {
                 id: minElevation

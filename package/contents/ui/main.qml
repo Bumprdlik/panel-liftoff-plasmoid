@@ -21,6 +21,16 @@ PlasmoidItem {
     readonly property bool inTray: (Plasmoid.containmentDisplayHints & PlasmaCore.Types.ContainmentDrawsPlasmoidHeading) !== 0
     // On the desktop the whole flight plays over the wallpaper, under the icons and widgets
     readonly property bool onDesktop: Plasmoid.formFactor === PlasmaCore.Types.Planar
+    // Nothing but the flights is seen on the desktop, the widget shows up in the edit mode
+    readonly property bool listHidden: onDesktop && !Plasmoid.configuration.showList && !(Plasmoid.containment?.corona?.editMode ?? false)
+    // The frame around the widget on the desktop, or null. The desktop does not hide widgets by their status
+    property Item deskFrame: null
+    Binding {
+        target: root.deskFrame
+        when: root.deskFrame !== null
+        property: "visible"
+        value: !root.listHidden
+    }
     // The item of the whole desktop, or null
     property Item deskItem: null
     // The item of the whole panel, or null when the widget is not in a panel
@@ -520,7 +530,7 @@ PlasmoidItem {
         iss: root.showIss ? root.issLines() : []
         timeOf: root.flightTime
         inTray: root.inTray
-        opened: root.expanded || !root.inPanel
+        opened: root.expanded || (!root.inPanel && !root.listHidden)
     }
 
     NumberAnimation {
@@ -651,6 +661,9 @@ PlasmoidItem {
         while (item) {
             if (item.plasmoid && item.plasmoid !== root.plasmoid && !/systemtray/.test(item.plasmoid.pluginName)) {
                 break;
+            }
+            if (onDesktop && item.applet === root) {
+                deskFrame = item;
             }
             item = item.parent ?? item.Window.window?.visualParent ?? null;
         }
