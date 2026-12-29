@@ -219,23 +219,27 @@ function news(flights, seen, since) {
     return events;
 }
 
-// The same for the desktop, where the whole flight of a Falcon 9 plays at once. So it waits until the
-// landing is known; "Land" and "Ship" say where. A flight that failed is left to the panel.
+// The same for the desktop, where the whole flight of a Falcon plays at once. So it waits until the
+// landings are known; "Land" and "Ship" say where, "Lost" and "None" that nothing lands. The core of Falcon
+// Heavy lands far from its side boosters, so that is a second part after "+". A flight that failed is left
+// to the panel.
 function deskNews(flights, seen, since) {
     const events = [];
     for (const flight of flights) {
         const before = missed(flight, since) ? ALL : seen[flight.id] ?? "";
-        const part = flight.booster;
-        if (flight.kind !== "falcon" || !flight.detailed || flight.failed || flight.lostOnPad) {
+        const { booster, sides } = flight;
+        if (!["falcon", "heavy"].includes(flight.kind) || !flight.detailed || flight.failed || flight.lostOnPad || waiting(booster) || waiting(sides)) {
             continue;
         }
-        const place = part.tower ? "Land" : "Ship";
-        if (part.none && !before.includes("L")) {
-            events.push({ clip: "desk" + place + "None", name: flight.name });
-        } else if (part.success !== null && !before.includes("B")) {
-            // Down on the water on purpose is not on the ship either
-            events.push({ clip: "desk" + place + (part.success && (part.tower || part.sea) ? "" : "Lost"), name: flight.name });
+        if (before.includes("L") && (booster.none || before.includes("B")) && (sides.none || before.includes("T"))) {
+            continue;
         }
+        // Down on the water on purpose is not on the ship either
+        const place = part => (part.tower ? "Land" : "Ship") + (part.none ? "None" : part.success && (part.tower || part.sea) ? "" : "Lost");
+        events.push({
+            clip: flight.kind === "falcon" ? "desk" + place(booster) : "deskHeavy" + place(sides) + (booster.none ? "" : "+deskCore" + place(booster)),
+            name: flight.name
+        });
     }
     return events;
 }

@@ -205,8 +205,7 @@ PlasmoidItem {
         noticeBreak(now);
         const seen = JSON.parse(Plasmoid.configuration.seen);
         if (onDesktop) {
-            // One flight takes a minute, so only the last one waits until the desktop can be seen
-            queue = queue.concat(Launches.deskNews(answer.flights.filter(wanted), seen, since).map(e => e.clip)).slice(-1);
+            queue = queue.concat(Launches.deskNews(answer.flights.filter(wanted), seen, since).map(e => e.clip));
         } else {
             queue = queue.concat(Launches.news(answer.flights.filter(wanted), seen, since).map(e => e.clip));
         }
@@ -241,28 +240,63 @@ PlasmoidItem {
         show.restart();
     }
 
-    // "deskLand" or "deskShip", with "Lost" or "None" when the first stage does not land
+    // When the flight over the desktop started, or 0
+    property double deskStart: 0
+    // "deskLand" or "deskShip", with "Lost" or "None" when the first stage does not land; "deskHeavyLand"
+    // is Falcon Heavy with its side boosters, "deskCoreShip" the landing of its core. "+" joins two of them.
     function playOnDesktop() {
-        if (queue.length === 0 || deskShow.running || tasks.covered || deskItem === null) {
+        if (queue.length === 0 || deskStart > 0 || deskItem === null) {
             return;
         }
-        const [, place, ending] = /^desk(Land|Ship)(Lost|None)?$/.exec(queue[0]) ?? [];
-        queue = queue.slice(1);
+        const [clip, ...rest] = queue[0].split("+");
+        const [, rocket, place, ending] = /^desk(Heavy|Core)?(Land|Ship)(Lost|None)?$/.exec(clip) ?? [];
+        queue = rest.concat(queue.slice(1));
         if (place) {
             // Without a landing it does not turn back either
+            desk.rocket = rocket ? rocket.toLowerCase() : "falcon";
             desk.toShip = place === "Ship" || ending === "None";
             desk.ending = ending ? ending.toLowerCase() : "down";
             desk.progress = 0;
             desk.active = true;
-            deskShow.duration = desk.item.duration * 1000;
-            deskShow.start();
+            deskEnd.interval = (desk.item.duration - desk.item.start) * 1000;
+            deskEnd.start();
+            deskStart = Date.now();
+            tasks.update();
+            showDesk();
         }
+    }
+
+    // The flight goes on by the clock. Under windows there is nothing of it, no picture and no animation,
+    // and when they are gone it is where it should be by then.
+    function showDesk() {
+        if (deskStart === 0) {
+            return;
+        }
+        deskShow.stop();
+        const gone = Math.max(0, Date.now() - deskStart);
+        const left = deskEnd.interval - gone;
+        if (tasks.covered || left <= 0) {
+            desk.active = false;
+            return;
+        }
+        desk.progress = gone / deskEnd.interval;
+        desk.active = true;
+        deskShow.from = desk.progress;
+        deskShow.duration = left;
+        deskShow.start();
+    }
+
+    function endDesk() {
+        deskShow.stop();
+        deskEnd.stop();
+        desk.active = false;
+        deskStart = 0;
     }
 
     function startPreview(name) {
         if (onDesktop) {
             queue = [name];
-            deskShow.stop();
+            endDesk();
             play();
         } else if (name === "iss") {
             preview.restart();
@@ -332,7 +366,7 @@ PlasmoidItem {
     TaskManager.TasksModel {
         id: tasks
         property bool fullScreen: false
-        // A maximized window hides the desktop too
+        // Nothing of the desktop can be seen; known only while a flight goes on there
         property bool covered: false
         filterByScreen: true
         screenGeometry: (root.panelItem?.plasmoid ?? Plasmoid.containment)?.screenGeometry ?? Qt.rect(0, 0, 0, 0)
@@ -342,23 +376,36 @@ PlasmoidItem {
         function update() {
             let full = false;
             let large = false;
+            const windows = [];
             for (let row = 0; row < count && !full; ++row) {
                 full = data(makeModelIndex(row), TaskManager.AbstractTasksModel.IsFullScreen) === true;
-                large = large || data(makeModelIndex(row), TaskManager.AbstractTasksModel.IsMaximized) === true;
+                if (root.deskStart > 0) {
+                    large = large || data(makeModelIndex(row), TaskManager.AbstractTasksModel.IsMaximized) === true;
+                    windows.push(data(makeModelIndex(row), TaskManager.AbstractTasksModel.Geometry));
+                }
             }
             fullScreen = full;
-            covered = full || large;
+            covered = full || large || hidden(windows);
+        }
+        // Several windows next to each other can cover the desktop too, up to the gaps between them
+        function hidden(windows) {
+            const free = root.deskItem?.availableScreenRect;
+            if (windows.length < 2 || !free) {
+                return false;
+            }
+            let seen = 0;
+            for (let i = 0; i < 24 * 16 && seen < 12; ++i) {
+                const x = screenGeometry.x + free.x + free.width * (i % 24 + 0.5) / 24;
+                const y = screenGeometry.y + free.y + free.height * (Math.floor(i / 24) + 0.5) / 16;
+                seen += windows.some(w => w && x >= w.x && x < w.x + w.width && y >= w.y && y < w.y + w.height) ? 0 : 1;
+            }
+            return seen < 12;
         }
         onCountChanged: update()
         onDataChanged: update()
         Component.onCompleted: update()
         onFullScreenChanged: Qt.callLater(root.play)
-        onCoveredChanged: {
-            if (deskShow.running) {
-                deskShow.paused = covered;
-            }
-            Qt.callLater(root.play);
-        }
+        onCoveredChanged: root.showDesk()
     }
 
     function plan() {
@@ -623,16 +670,21 @@ PlasmoidItem {
         id: deskShow
         target: desk
         property: "progress"
-        from: 0
         to: 1
-        onStopped: desk.active = false
-        onFinished: Qt.callLater(root.play)
+    }
+    Timer {
+        id: deskEnd
+        onTriggered: {
+            root.endDesk();
+            root.play();
+        }
     }
 
     // Exists only while it plays
     Loader {
         id: desk
         property real progress: 0
+        property string rocket: "falcon"
         property bool toShip: false
         property string ending: "down"
         parent: root.deskItem ?? root
@@ -641,6 +693,7 @@ PlasmoidItem {
         z: -1
         active: false
         sourceComponent: Flight {
+            rocket: desk.rocket
             toShip: desk.toShip
             ending: desk.ending
             size: Plasmoid.configuration.starshipSize / 100
@@ -649,7 +702,7 @@ PlasmoidItem {
                 const free = root.deskItem?.availableScreenRect;
                 return free && free.height > 0 ? Math.max(0, height - free.y - free.height) : 0;
             }
-            t: desk.progress * duration
+            t: start + desk.progress * (duration - start)
         }
     }
 

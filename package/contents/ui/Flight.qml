@@ -1,5 +1,5 @@
 /*
- * The whole flight of a Falcon 9 over the desktop, with a camera that follows the first stage.
+ * The whole flight of a Falcon 9 or Falcon Heavy over the desktop, with a camera that follows what lands.
  * Everything is a function of the time t, so any moment can be drawn. The way is in course.js.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
@@ -11,12 +11,15 @@ import "course.js" as Course
 Item {
     id: all
 
+    // "falcon", "heavy", or "core" = only the landing of the middle stage of Falcon Heavy
+    property string rocket: "falcon"
+    readonly property bool heavy: rocket === "heavy"
     // Where the first stage lands
     property bool toShip: false
     // "down" = it lands, "lost" = the scene ends before the crash, "none" = it does not try to land
     property string ending: "down"
     // Seconds from the start of the animation
-    property real t: 0
+    property real t: start
     property real size: 1
     // What a panel covers at the bottom of the screen
     property real covered: 0
@@ -25,13 +28,15 @@ Item {
     readonly property real unit: Math.max(0.1, Math.min(height / 1200 * size, width / 1300))
     readonly property real wide: width / unit
     readonly property real tall: height / unit
-    readonly property var course: Course.plan(toShip, wide, tall - covered / unit)
-    readonly property real duration: ending === "down" ? course.touch + 8 : ending === "lost" ? course.brake + 2.4 : Course.PARTING + 9
+    readonly property var course: Course.plan(toShip, wide, tall - covered / unit, heavy, ending !== "none")
+    readonly property real start: rocket === "core" ? Course.PARTING + 9 : 0
+    readonly property real duration: ending === "down" ? course.touch + course.landing[course.landing.length - 1].late + 8
+        : ending === "lost" ? course.brake + 2.4 : course.partedAt + (heavy ? 7 : 9)
 
     readonly property var camera: course.camera(t)
     readonly property real ground: tall - 46 - covered / unit
     // It appears on the wallpaper and fades away again
-    readonly property real shown: ramp(0, 1.6) * (1 - ramp(duration - 2, duration))
+    readonly property real shown: ramp(start, start + 1.6) * (1 - ramp(duration - 2, duration))
 
     clip: true
 
@@ -102,6 +107,50 @@ Item {
             width: 26
             height: Math.min(plume.most, plume.power * plume.flicker * (44 + 26 * plume.thin))
             fragmentShader: "../shaders/plume.frag.qsb"
+        }
+    }
+
+    // A stage with its flame and the light around it; what it looks like goes inside
+    component Stage: Item {
+        id: body
+        default property alias parts: hull.data
+        // Its place on the way, see course.js
+        property var at
+        readonly property var spot: at ?? { x: 0, h: 0, turn: 0 }
+        property real time: all.t
+        // The engines on the way up; the burns on the way down follow by themselves
+        property real push: 0
+        property bool returns: false
+        property real light: 1
+        readonly property real back: !returns || all.toShip ? 0 : Course.ramp(all.course.turned, all.course.turned + 0.5, time) * (1 - Course.ramp(all.course.turnedEnd - 0.2, all.course.turnedEnd, time))
+        readonly property real slow: !returns ? 0 : Course.ramp(all.course.entry, all.course.entry + 0.3, time) * (1 - Course.ramp(all.course.entry + 2.4, all.course.entry + 2.6, time))
+        readonly property real land: returns ? world.landAt(time) : 0
+        readonly property real legs: returns ? Course.ramp(all.course.touch - 1.9, all.course.touch - 0.5, time) : 0
+        readonly property real burn: Math.max(push, 0.6 * back, 0.75 * slow, 0.72 * land)
+        x: spot.x
+        y: all.ground - 12 * (1 - all.ramp(Course.LIFTOFF, 12)) - world.half - spot.h - 1 - 3.6 * world.grain * legs
+        Glow {
+            reach: 267
+            tint: "#b0ffb468"
+            x: -Math.sin(body.spot.turn * Course.RAD) * world.half - reach
+            y: Math.cos(body.spot.turn * Course.RAD) * world.half - reach
+            opacity: body.light * body.burn * flame.flicker
+            visible: opacity > 0.01
+        }
+        Item {
+            id: hull
+            rotation: body.spot.turn
+            scale: world.grain
+            transformOrigin: Item.TopLeft
+            Plume {
+                id: flame
+                y: 28
+                wide: 5
+                most: Math.max(2, (all.ground + 4 - (all.t > all.course.brake ? all.course.deck : 0) - body.y - Math.cos(body.spot.turn * Course.RAD) * world.half) / world.grain)
+                thin: Course.ramp(700, 2700, body.spot.h)
+                power: body.push * (0.9 + 0.35 * all.ramp(5, 11)) + 0.62 * body.back + 0.8 * body.slow
+                    + 0.8 * body.land * (1 - 0.35 * Course.ramp(all.course.brake + 1.5, all.course.touch, body.time))
+            }
         }
     }
 
@@ -181,28 +230,30 @@ Item {
             // Pixels of the scene for one unit of Parts.qml; half of the first stage
             readonly property real grain: 2.6
             readonly property real half: 28.25 * grain
-            readonly property var one: all.course.first(all.t)
+            readonly property var one: all.course.watched(all.t)
             readonly property var two: all.course.second(all.t)
-            readonly property bool parted: all.t >= Course.PARTING
-            readonly property real legs: all.ramp(all.course.touch - 1.9, all.course.touch - 0.5)
-            readonly property real oneY: all.ground - 12 * (1 - all.ramp(Course.LIFTOFF, 12)) - half - one.h - 1 - 3.6 * grain * legs
+            readonly property bool parted: all.t >= all.course.partedAt
+            readonly property real oneY: all.ground - 12 * (1 - all.ramp(Course.LIFTOFF, 12)) - half - one.h - 1
             readonly property real twoY: all.ground - 1 - half - two.h
             // It gets smaller on its way to the orbit
             readonly property real twoGrain: grain * (1 - 0.35 * Course.ramp(2, 9, two.age))
-            readonly property real twoBurn: all.ramp(Course.PARTING + 1.1, Course.PARTING + 1.7)
+            readonly property real twoBurn: all.ramp(all.course.partedAt + 1.1, all.course.partedAt + 1.7)
 
             // The burns: up, back to the land, before the thick air, and the landing
             readonly property real up: all.ramp(3.6, 5) * (1 - all.ramp(Course.CUTOFF - 0.15, Course.CUTOFF))
             readonly property real back: all.toShip ? 0 : all.ramp(all.course.turned, all.course.turned + 0.5) * (1 - all.ramp(all.course.turnedEnd - 0.2, all.course.turnedEnd))
             readonly property real slow: all.ramp(all.course.entry, all.course.entry + 0.3) * (1 - all.ramp(all.course.entry + 2.4, all.course.entry + 2.6))
             // A lost one has no landing burn
-            readonly property real land: all.ending !== "down" ? 0 : all.ramp(all.course.brake - 0.2, all.course.brake + 0.3) * (1 - all.ramp(all.course.touch - 0.05, all.course.touch + 0.25))
+            readonly property real land: landAt(all.t)
+            function landAt(t) {
+                return all.ending !== "down" ? 0 : Course.ramp(all.course.brake - 0.2, all.course.brake + 0.3, t) * (1 - Course.ramp(all.course.touch - 0.05, all.course.touch + 0.25, t));
+            }
             readonly property real burn: Math.max(up, 0.6 * back, 0.75 * slow, 0.72 * land)
             readonly property real engineX: one.x - Math.sin(one.turn * Course.RAD) * half
             readonly property real engineY: oneY + Math.cos(one.turn * Course.RAD) * half
 
             // Smoke along the way up; the wind pulls it apart
-            WorldBits { kind: 0; count: 302; place: Qt.vector4d(all.course.pad, 0, 0, world.half); visible: all.t > Course.LIFTOFF }
+            WorldBits { kind: 0; count: 302; place: Qt.vector4d(all.course.pad, 0, all.heavy ? 1 : 0, world.half); visible: all.t > Course.LIFTOFF }
 
             // Light over the ground
             Glow {
@@ -269,47 +320,55 @@ Item {
                 transform: Scale { origin.y: 420; yScale: 0.07 }
             }
 
-            // Landing zone
-            Rectangle {
-                visible: !all.toShip && all.ending !== "none"
-                x: all.course.zone - 95; y: all.ground + 3
-                width: 190; height: 13; radius: 7
-                color: "#4a4346"
-                border.color: "#b0a8a4"; border.width: 1.5
-                Repeater {
-                    model: 6
-                    Rectangle { required property int index; x: 3 + index * 36; y: 5; width: 3; height: 3; radius: 2; color: "#ffd890" }
-                }
-            }
-            // Drone ship
-            Item {
-                visible: all.toShip
-                x: all.course.zone - 52 * world.grain; y: all.ground - all.course.deck - 1
-                scale: world.grain
-                transformOrigin: Item.TopLeft
-                Shape {
-                    preferredRendererType: Shape.CurveRenderer
-                    ShapePath { strokeColor: "transparent"; fillColor: "#39343c"; PathSvg { path: "M0 1.5 H104 L99 14 H5 Z M1 -6 H11 V2 H1 Z M93 -6 H103 V2 H93 Z" } }
-                    ShapePath { strokeColor: "transparent"; fillColor: "#8d8488"; PathSvg { path: "M0 1 H104 V2.6 H0 Z" } }
-                    ShapePath { strokeColor: "transparent"; fillColor: "#e8e0dc"; PathSvg { path: "M38 1 H66 V2.6 H38 Z" } }
-                }
-                Repeater {
-                    model: [2, 10, 94, 102]
-                    Rectangle { required property real modelData; x: modelData - 0.7; y: -7.4; width: 1.4; height: 1.4; radius: 0.7; color: "#ffd890" }
-                }
-                Glow {
-                    reach: 60
-                    tint: "#90ffa860"
-                    x: 52 - reach; y: 1 - reach
-                    opacity: world.land
-                    visible: opacity > 0.01
-                    transform: Scale { origin.y: 60; yScale: 0.12 }
+            // Where it lands: two places for Falcon Heavy
+            Repeater {
+                model: all.course.landing
+                Item {
+                    id: place
+                    required property var modelData
+                    // Landing zone
+                    Rectangle {
+                        visible: !all.toShip && all.ending !== "none"
+                        x: place.modelData.zone - 95; y: all.ground + 3
+                        width: 190; height: 13; radius: 7
+                        color: "#4a4346"
+                        border.color: "#b0a8a4"; border.width: 1.5
+                        Repeater {
+                            model: 6
+                            Rectangle { required property int index; x: 3 + index * 36; y: 5; width: 3; height: 3; radius: 2; color: "#ffd890" }
+                        }
+                    }
+                    // Drone ship
+                    Item {
+                        visible: all.toShip
+                        x: place.modelData.zone - 52 * world.grain; y: all.ground - all.course.deck - 1
+                        scale: world.grain
+                        transformOrigin: Item.TopLeft
+                        Shape {
+                            preferredRendererType: Shape.CurveRenderer
+                            ShapePath { strokeColor: "transparent"; fillColor: "#39343c"; PathSvg { path: "M0 1.5 H104 L99 14 H5 Z M1 -6 H11 V2 H1 Z M93 -6 H103 V2 H93 Z" } }
+                            ShapePath { strokeColor: "transparent"; fillColor: "#8d8488"; PathSvg { path: "M0 1 H104 V2.6 H0 Z" } }
+                            ShapePath { strokeColor: "transparent"; fillColor: "#e8e0dc"; PathSvg { path: "M38 1 H66 V2.6 H38 Z" } }
+                        }
+                        Repeater {
+                            model: [2, 10, 94, 102]
+                            Rectangle { required property real modelData; x: modelData - 0.7; y: -7.4; width: 1.4; height: 1.4; radius: 0.7; color: "#ffd890" }
+                        }
+                        Glow {
+                            reach: 60
+                            tint: "#90ffa860"
+                            x: 52 - reach; y: 1 - reach
+                            opacity: world.landAt(all.t - place.modelData.late)
+                            visible: opacity > 0.01
+                            transform: Scale { origin.y: 60; yScale: 0.12 }
+                        }
+                    }
                 }
             }
 
             // The pad with its mount, four towers against lightning, and the frame that falls back
             Rectangle { x: all.course.pad - 75; y: all.ground - 7; width: 150; height: 9; color: "#3a3336" }
-            Rectangle { x: all.course.pad - 17; y: all.ground - 14; width: 34; height: 8; color: "#5a5054" }
+            Rectangle { x: all.course.pad - width / 2; y: all.ground - 14; width: all.heavy ? 62 : 34; height: 8; color: "#5a5054" }
             Repeater {
                 model: [[-88, 268, "#574b4f"], [92, 268, "#574b4f"], [-150, 330, "#857679"], [152, 330, "#857679"]]
                 Mast {
@@ -320,7 +379,7 @@ Item {
                 }
             }
             Shape {
-                x: all.course.pad + 17; y: all.ground - 146
+                x: all.course.pad + (all.heavy ? 31 : 17); y: all.ground - 146
                 width: 20; height: 134
                 scale: 1.24
                 transformOrigin: Item.Bottom
@@ -339,10 +398,15 @@ Item {
                 place: Qt.vector4d(all.course.pad, world.up * Math.exp(-world.one.h / 130), 0, 0)
                 visible: all.t > 4 && all.t < 40
             }
-            WorldBits {
-                kind: 2; count: 50
-                place: Qt.vector4d(all.course.zone, world.land, all.course.touch, all.course.deck)
-                visible: all.ending === "down" && all.t > all.course.touch - 1.5
+            Repeater {
+                model: all.course.landing
+                WorldBits {
+                    required property var modelData
+                    readonly property real touch: all.course.touch + modelData.late
+                    kind: 2; count: 50
+                    place: Qt.vector4d(modelData.zone, world.landAt(all.t - modelData.late), touch, all.course.deck)
+                    visible: all.ending === "down" && all.t > touch - 1.5
+                }
             }
 
             // The upper stage
@@ -364,36 +428,48 @@ Item {
                 Plume { y: -29; wide: 4; thin: 1; power: 0.85 * world.twoBurn }
             }
 
-            // The first stage, with the upper one on it until they part
-            Glow {
-                reach: 267
-                tint: "#b0ffb468"
-                x: world.engineX - reach; y: world.engineY - reach
-                opacity: world.burn * flame.flicker
-                visible: opacity > 0.01
-            }
-            Item {
-                x: world.one.x; y: world.oneY
-                rotation: world.one.turn
-                scale: world.grain
-                transformOrigin: Item.TopLeft
-                Plume {
-                    id: flame
-                    y: 28
-                    wide: 5
-                    most: Math.max(2, (all.ground + 4 - (all.t > all.course.brake ? all.course.deck : 0) - world.engineY) / world.grain)
-                    thin: Course.ramp(700, 2700, world.one.h)
-                    power: world.up * (0.9 + 0.35 * all.ramp(5, 11)) + 0.62 * world.back + 0.8 * world.slow
-                        + 0.8 * world.land * (1 - 0.35 * all.ramp(all.course.brake + 1.5, all.course.touch))
-                }
-                Parts.FalconFirst { x: -2.5; y: -28.25; used: all.t > Course.PARTING + 2; legs: all.ending === "down" ? world.legs : 0 }
+            // The core of Falcon Heavy, with the upper stage on it until they part
+            Stage {
+                visible: all.heavy
+                at: all.course.core(all.t)
+                push: all.ramp(3.6, 5) * (1 - all.ramp(all.course.partedAt - 0.55, all.course.partedAt - 0.4))
+                light: 0.6
+                Parts.FalconFirst { x: -2.5; y: -28.25 }
                 Parts.FalconSecond { x: -2.5; y: -28.25 - 26.8; visible: !world.parted }
             }
+
+            // What lands: the first stage, or the side boosters. Falcon 9 has the upper stage on it until they part.
+            Repeater {
+                model: all.course.landing
+                Stage {
+                    id: stage
+                    required property var modelData
+                    readonly property int side: modelData.side
+                    // The second booster is a little late
+                    time: all.t - all.course.late(all.t, side)
+                    at: all.course.first(all.t, side)
+                    push: world.up
+                    returns: true
+                    light: all.heavy && all.t < Course.PARTING ? 0.35 : 1
+                    Parts.FalconFirst {
+                        x: -2.5; y: 28.25 - height
+                        side: stage.side !== 0
+                        used: all.t > Course.PARTING + 2
+                        legs: all.ending === "down" ? stage.legs : 0
+                    }
+                    Parts.FalconSecond { x: -2.5; y: -28.25 - 26.8; visible: !all.heavy && !world.parted }
+                }
+            }
             // The cold gas that turns it around
-            WorldBits {
-                kind: 3; count: 16
-                place: Qt.vector4d(world.one.x, world.oneY, world.one.turn * Course.RAD, all.toShip ? 5 : 2)
-                visible: all.t > Course.PARTING && all.t < Course.PARTING + 9
+            Repeater {
+                model: all.course.landing
+                WorldBits {
+                    required property var modelData
+                    readonly property var at: all.course.first(all.t, modelData.side)
+                    kind: 3; count: 16
+                    place: Qt.vector4d(at.x, all.ground - 1 - world.half - at.h, at.turn * Course.RAD, all.toShip ? 5 : 2)
+                    visible: all.t > Course.PARTING && all.t < Course.PARTING + 9
+                }
             }
         }
     }

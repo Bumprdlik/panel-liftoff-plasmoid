@@ -50,7 +50,8 @@ void trail(float i, out vec2 at, out float r, out float lit, out float alpha) {
     float age = t - 5.0 - a;
     float u = 2.0 * fract(i * 0.7548776662) - 1.0;
     float turn = 58.0 * RAD * ramp(3.0, 17.0, a);
-    r = 2.6 * (4.0 + 9.0 * (1.0 - exp(-max(age, 0.0) / 3.5)) + 0.45 * age) * (1.0 + 0.2 * u);
+    // place.z = 1 for the three stages of Falcon Heavy
+    r = 2.6 * (1.0 + 0.45 * place.z) * (4.0 + 9.0 * (1.0 - exp(-max(age, 0.0) / 3.5)) + 0.45 * age) * (1.0 + 0.2 * u);
     at = vec2(place.x + from.x - sin(turn) * place.w + age * (5.0 * sin(from.y / 240.0) + 1.5 * u),
               ground - from.y - place.w + cos(turn) * place.w + 15.6);
     lit = exp(-max(age, 0.0) * 1.6);
