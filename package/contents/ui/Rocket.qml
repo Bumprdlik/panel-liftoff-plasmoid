@@ -116,16 +116,6 @@ Item {
             : target + brakeHeight * Math.pow(1 - Math.min(1, (time - brakeAt) / (15 - brakeAt)), 2);
     }
 
-    component Steel: Rectangle {
-        antialiasing: true
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: "#767d84" }
-            GradientStop { position: 0.4; color: "#eceae4" }
-            GradientStop { position: 1; color: "#7c8288" }
-        }
-    }
-
     // Hangs from its top edge; the length flickers
     component Flame: Item {
         id: flame
@@ -163,59 +153,18 @@ Item {
         width: 12
         height: 84
         Flame { id: boosterFlame; anchors.top: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter }
-        Steel { width: 12; height: 84 }
-        Rectangle { y: 0; width: 12; height: 4; color: "#5a626b" }
-        // Grid fins
-        Rectangle { x: -6; y: 7; width: 6; height: 5; color: "#6b747e"; antialiasing: true }
-        Rectangle { x: 12; y: 7; width: 6; height: 5; color: "#6b747e"; antialiasing: true }
-        Rectangle { y: 40; width: 12; height: 0.8; color: "#7a828b" }
-        // Chines along the lower half, and the engines
-        Rectangle { x: -1.8; y: 50; width: 2.6; height: 30; radius: 1; color: "#77705f"; antialiasing: true }
-        Rectangle { x: 11.2; y: 50; width: 2.6; height: 30; radius: 1; color: "#77705f"; antialiasing: true }
-        Rectangle { x: 0; y: 80; width: 12; height: 4; color: "#2e353c"; antialiasing: true }
+        Parts.SuperHeavy { }
     }
 
     component Ship: Item {
         property alias flame: shipFlame.power
-        // Glow of the heat shield in the thin air high above
-        property real heat: 0
+        property alias heat: hull.heat
         property alias twist: shipJets.twist
         width: 12
         height: 62
         Jets { id: shipJets; x: 6; y: 9; half: 4; reach: 42; least: 14; t: scene.t }
         Flame { id: shipFlame; anchors.top: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter }
-        Rectangle {
-            x: -13; y: -4; width: 20; height: 70; radius: 10
-            opacity: parent.heat * (0.85 + 0.15 * Math.sin(scene.t * 23))
-            visible: opacity > 0
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "#00ff5a3c" }
-                GradientStop { position: 0.45; color: "#c0ff7a4a" }
-                GradientStop { position: 1; color: "#ffffd0b0" }
-            }
-        }
-        Shape {
-            anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-            // Flaps
-            ShapePath {
-                fillColor: "#2b3138"; strokeColor: "transparent"
-                PathSvg { path: "M1 11 L-5 18 V24 H1 Z M11 11 L17 18 V24 H11 Z M1 44 L-7 53 V61 H1 Z M11 44 L19 53 V61 H11 Z" }
-            }
-            // Body, with the dark heat shield on one side
-            ShapePath {
-                strokeColor: "transparent"
-                fillGradient: LinearGradient {
-                    x1: 0; x2: 12
-                    GradientStop { position: 0; color: "#1f242a" }
-                    GradientStop { position: 0.42; color: "#2b3138" }
-                    GradientStop { position: 0.46; color: "#f1f4f7" }
-                    GradientStop { position: 1; color: "#87909a" }
-                }
-                PathSvg { path: "M0 62 V20 C0 9 3 3 6 0 C9 3 12 9 12 20 V62 Z" }
-            }
-        }
+        Parts.Starship { id: hull; t: scene.t }
     }
 
     // The first stage of whichever rocket it is
@@ -548,31 +497,6 @@ Item {
         }
     }
 
-    readonly property string bracing: {
-        let path = "";
-        for (let y = 0; y < 176; y += 22) {
-            path += "M2 " + y + " L19 " + (y + 22) + " M19 " + y + " L2 " + (y + 22) + " M2 " + (y + 11) + " H19 ";
-        }
-        return path;
-    }
-
-    // One of the two arms, a horizontal truss with a strut. They swing to the sides, so from here
-    // an open arm only looks shorter.
-    component Arm: Shape {
-        property bool front: true
-        y: 44
-        preferredRendererType: Shape.CurveRenderer
-        transform: Scale { xScale: 0.72 + 0.28 * tower.grip }
-        ShapePath {
-            strokeColor: front ? "#18222d" : "#3d5066"; strokeWidth: 1.4; fillColor: "transparent"
-            PathSvg { path: "M-52 1 L-49 8 L-44 1 L-38 8 L-32 1 L-26 8 L-20 1 L-14 8 L-8 1 M-22 8 L-6 23" }
-        }
-        ShapePath {
-            strokeColor: "transparent"; fillColor: front ? "#18222d" : "#3d5066"
-            PathSvg { path: "M-54 0 H0 V2.4 H-54 Z M-50 7 H0 V9 H-50 Z M-52 0 H-50 V9 H-52 Z M-9 -3 H2 V26 H-4 L-9 9 Z" }
-        }
-    }
-
     component Smoke: Item {
         id: smoke
         // Seconds since the smoke started
@@ -669,37 +593,12 @@ Item {
             height: parent.height
 
             // The tower, Mechazilla
-            Item {
+            Tower {
                 id: tower
                 x: 84
                 y: parent.height - 176
                 visible: scene.starship && (!scene.landing || scene.caught)
-                // 0 = arms open, 1 = closed
-                readonly property real grip: scene.launching ? 1 - scene.ramp(2.5, 4) : scene.landing ? scene.ramp(14, 15.4) : 1
-
-                Arm { front: false }
-                Shape {
-                    preferredRendererType: Shape.CurveRenderer
-                    // Bracing
-                    ShapePath {
-                        strokeColor: "#33455a"; strokeWidth: 1.5; fillColor: "transparent"
-                        PathSvg { path: scene.bracing }
-                    }
-                    // Columns, floors, the crane on the top and the arm for the propellants on the right
-                    ShapePath {
-                        strokeColor: "transparent"; fillColor: "#1d2936"
-                        PathSvg { path: "M0 0 H4.5 V176 H0 Z M16.5 0 H21 V176 H16.5 Z M-13 -1 H22 V3 H-13 Z M-13 8 H0 V10.5 H-13 Z M-13 0 H-11 V10 H-13 Z M0 21 H21 V23 H0 Z M0 64 H21 V66 H0 Z M0 108 H21 V110 H0 Z M0 152 H21 V154 H0 Z" }
-                    }
-                    ShapePath {
-                        strokeColor: "#1d2936"; strokeWidth: 1.3; fillColor: "transparent"
-                        PathSvg { path: "M-12 1 L-6 9 L0 1 M10 -1 V-15 M-6 9 V42 M21 104 H33 V116 L21 124 M21 104 L33 116 M21 116 H33" }
-                    }
-                    // Light edges, so that the columns stand out
-                    ShapePath {
-                        strokeColor: "#5f7a96"; strokeWidth: 0.7; fillColor: "transparent"
-                        PathSvg { path: "M0.4 0 V176 M16.9 0 V176" }
-                    }
-                }
+                grip: scene.launching ? 1 - scene.ramp(2.5, 4) : scene.landing ? scene.ramp(14, 15.4) : 1
             }
 
             // Falcon 9 leans on a light frame that falls back at the liftoff
@@ -900,9 +799,10 @@ Item {
                 sourceComponent: Recovery { act: scene.act; t: scene.t; from: scene.tall + 10; edge: scene.wide / 2 }
             }
 
-            Arm {
+            Tower.Arm {
                 x: tower.x
                 y: tower.y + 44
+                grip: tower.grip
                 visible: tower.visible
             }
 

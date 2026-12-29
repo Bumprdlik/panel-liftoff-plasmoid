@@ -219,27 +219,32 @@ function news(flights, seen, since) {
     return events;
 }
 
-// The same for the desktop, where the whole flight of a Falcon plays at once. So it waits until the
-// landings are known; "Land" and "Ship" say where, "Lost" and "None" that nothing lands. The core of Falcon
-// Heavy lands far from its side boosters, so that is a second part after "+". A flight that failed is left
-// to the panel.
+// The same for the desktop, where a whole flight plays at once. So it waits until the landings are known;
+// "Land" and "Ship" say where, "Lost" and "None" that nothing lands. The core of Falcon Heavy lands far from
+// its side boosters, so that is a second part after "+". Starship itself comes back an hour later, so that is
+// a flight of its own. What was lost on the way up is left to the panel.
 function deskNews(flights, seen, since) {
     const events = [];
     for (const flight of flights) {
         const before = missed(flight, since) ? ALL : seen[flight.id] ?? "";
-        const { booster, sides } = flight;
-        if (!["falcon", "heavy"].includes(flight.kind) || !flight.detailed || flight.failed || flight.lostOnPad || waiting(booster) || waiting(sides)) {
+        const { booster, sides, ship } = flight;
+        const starship = flight.kind === "starship";
+        const lost = lostInFlight(flight);
+        if (!["falcon", "heavy", "starship"].includes(flight.kind) || !flight.detailed || flight.lostOnPad
+            || (starship ? lost === "Break" : flight.failed)) {
             continue;
         }
-        if (before.includes("L") && (booster.none || before.includes("B")) && (sides.none || before.includes("T"))) {
-            continue;
+        const add = clip => events.push({ clip: clip, name: flight.name });
+        // Down on the water on purpose is not on the ship either, only Starship is meant to do that
+        const place = part => (part.tower ? "Land" : "Ship") + (part.none ? "None" : part.success && (part.tower || part.sea || starship) ? "" : "Lost");
+        const played = before.includes("L") && (booster.none || before.includes("B")) && (sides.none || before.includes("T"));
+        if (!played && !waiting(booster) && !waiting(sides)) {
+            add(flight.kind === "falcon" ? "desk" + place(booster) : starship ? "deskSuper" + place(booster)
+                : "deskHeavy" + place(sides) + (booster.none ? "" : "+deskCore" + place(booster)));
         }
-        // Down on the water on purpose is not on the ship either
-        const place = part => (part.tower ? "Land" : "Ship") + (part.none ? "None" : part.success && (part.tower || part.sea) ? "" : "Lost");
-        events.push({
-            clip: flight.kind === "falcon" ? "desk" + place(booster) : "deskHeavy" + place(sides) + (booster.none ? "" : "+deskCore" + place(booster)),
-            name: flight.name
-        });
+        if (starship && !lost && ship.success !== null && !before.includes("S")) {
+            add("deskStar" + place(ship));
+        }
     }
     return events;
 }

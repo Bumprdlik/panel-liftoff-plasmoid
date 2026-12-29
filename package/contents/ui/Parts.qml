@@ -40,6 +40,85 @@ Item {
         }
     }
 
+    component Steel: Rectangle {
+        antialiasing: true
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: "#767d84" }
+            GradientStop { position: 0.4; color: "#eceae4" }
+            GradientStop { position: 1; color: "#7c8288" }
+        }
+    }
+
+    // First stage of Starship: 71 m
+    component SuperHeavy: Item {
+        // Welds between the rings, too small for a panel
+        property bool fine: false
+        width: 12
+        height: 84
+        Steel { width: 12; height: 84 }
+        Repeater {
+            model: parent.fine ? 17 : 0
+            Rectangle { required property int index; y: 7 + 4.4 * index; width: 12; height: 0.3; color: "#50565e68" }
+        }
+        Rectangle { y: 0; width: 12; height: 4; color: "#5a626b" }
+        // The open ring for the hot staging
+        Repeater {
+            model: parent.fine ? 5 : 0
+            Rectangle { required property int index; x: 0.8 + 2.3 * index; y: 0.8; width: 1.2; height: 2.4; color: "#23282e" }
+        }
+        // Grid fins
+        Rectangle { x: -6; y: 7; width: 6; height: 5; color: "#6b747e"; antialiasing: true }
+        Rectangle { x: 12; y: 7; width: 6; height: 5; color: "#6b747e"; antialiasing: true }
+        Rectangle { y: 40; width: 12; height: 0.8; color: "#7a828b" }
+        // Chines along the lower half, and the engines
+        Rectangle { x: -1.8; y: 50; width: 2.6; height: 30; radius: 1; color: "#77705f"; antialiasing: true }
+        Rectangle { x: 11.2; y: 50; width: 2.6; height: 30; radius: 1; color: "#77705f"; antialiasing: true }
+        Rectangle { x: 0; y: 80; width: 12; height: 4; color: "#2e353c"; antialiasing: true }
+    }
+
+    // Starship itself: 52 m, with the heat shield on the left
+    component Starship: Item {
+        id: starship
+        // Glow of the heat shield in the thin air high above
+        property real heat: 0
+        property real t: 0
+        width: 12
+        height: 62
+        Rectangle {
+            x: -13; y: -4; width: 20; height: 70; radius: 10
+            opacity: starship.heat * (0.85 + 0.15 * Math.sin(starship.t * 23))
+            visible: opacity > 0
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "#00ff5a3c" }
+                GradientStop { position: 0.45; color: "#c0ff7a4a" }
+                GradientStop { position: 1; color: "#ffffd0b0" }
+            }
+        }
+        Shape {
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            // Flaps
+            ShapePath {
+                fillColor: "#2b3138"; strokeColor: "transparent"
+                PathSvg { path: "M1 11 L-5 18 V24 H1 Z M11 11 L17 18 V24 H11 Z M1 44 L-7 53 V61 H1 Z M11 44 L19 53 V61 H11 Z" }
+            }
+            // Body, with the dark heat shield on one side
+            ShapePath {
+                strokeColor: "transparent"
+                fillGradient: LinearGradient {
+                    x1: 0; x2: 12
+                    GradientStop { position: 0; color: "#1f242a" }
+                    GradientStop { position: 0.42; color: "#2b3138" }
+                    GradientStop { position: 0.46; color: "#f1f4f7" }
+                    GradientStop { position: 1; color: "#87909a" }
+                }
+                PathSvg { path: "M0 62 V20 C0 9 3 3 6 0 C9 3 12 9 12 20 V62 Z" }
+            }
+        }
+    }
+
     // First stage of Falcon with the interstage: 47.5 m
     component FalconFirst: Item {
         id: first

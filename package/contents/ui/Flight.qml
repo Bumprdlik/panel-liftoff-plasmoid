@@ -1,5 +1,5 @@
 /*
- * The whole flight of a Falcon 9 or Falcon Heavy over the desktop, with a camera that follows what lands.
+ * The whole flight of a Falcon 9, Falcon Heavy or Starship over the desktop, with a camera that follows what lands.
  * Everything is a function of the time t, so any moment can be drawn. The way is in course.js.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
@@ -11,10 +11,14 @@ import "course.js" as Course
 Item {
     id: all
 
-    // "falcon", "heavy", or "core" = only the landing of the middle stage of Falcon Heavy
+    // "falcon", "heavy", "core" = only the landing of the middle stage of Falcon Heavy, "super" = Starship
+    // until its booster is back, "star" = the return of the ship itself
     property string rocket: "falcon"
     readonly property bool heavy: rocket === "heavy"
-    // Where the first stage lands
+    readonly property bool booster: rocket === "super"
+    readonly property bool ship: rocket === "star"
+    readonly property bool big: booster || ship
+    // Where the first stage lands: at sea, or on land. Starship lands in the water or in the arms of the tower.
     property bool toShip: false
     // "down" = it lands, "lost" = the scene ends before the crash, "none" = it does not try to land
     property string ending: "down"
@@ -28,7 +32,7 @@ Item {
     readonly property real unit: Math.max(0.1, Math.min(height / 1200 * size, width / 1300))
     readonly property real wide: width / unit
     readonly property real tall: height / unit
-    readonly property var course: Course.plan(toShip, wide, tall - covered / unit, heavy, ending !== "none")
+    readonly property var course: Course.plan(rocket, toShip, wide, tall - covered / unit, world.half, ending !== "none")
     readonly property real start: rocket === "core" ? Course.PARTING + 9 : 0
     readonly property real duration: ending === "down" ? course.touch + course.landing[course.landing.length - 1].late + 8
         : ending === "lost" ? course.brake + 2.4 : course.partedAt + (heavy ? 7 : 9)
@@ -98,14 +102,19 @@ Item {
         property real wide: 5
         // The ground stops it
         property real most: 1e6
+        property real reach: 1
+        property real methane: 0
+        property real core: 1
         readonly property real flicker: 0.93 + 0.07 * Math.sin(all.t * 71) * Math.sin(all.t * 47)
         visible: power > 0.01
         ShaderEffect {
             readonly property real thin: plume.thin
             readonly property real wide: plume.wide / width
+            readonly property real methane: plume.methane
+            readonly property real core: plume.core
             x: -width / 2
-            width: 26
-            height: Math.min(plume.most, plume.power * plume.flicker * (44 + 26 * plume.thin))
+            width: Math.max(26, 5.2 * plume.wide)
+            height: Math.min(plume.most, plume.reach * plume.power * plume.flicker * (44 + 26 * plume.thin))
             fragmentShader: "../shaders/plume.frag.qsb"
         }
     }
@@ -123,14 +132,14 @@ Item {
         property bool returns: false
         property real light: 1
         property real twist: 0
-        property real jets: -24.5
+        property real jets: all.booster ? -39.5 : all.ship ? -22 : -24.5
         readonly property real back: !returns || all.toShip ? 0 : Course.ramp(all.course.turned, all.course.turned + 0.5, time) * (1 - Course.ramp(all.course.turnedEnd - 0.2, all.course.turnedEnd, time))
         readonly property real slow: !returns ? 0 : Course.ramp(all.course.entry, all.course.entry + 0.3, time) * (1 - Course.ramp(all.course.entry + 2.4, all.course.entry + 2.6, time))
         readonly property real land: returns ? world.landAt(time) : 0
-        readonly property real legs: returns ? Course.ramp(all.course.touch - 1.9, all.course.touch - 0.5, time) : 0
+        readonly property real legs: returns && !all.big ? Course.ramp(all.course.touch - 1.9, all.course.touch - 0.5, time) : 0
         readonly property real burn: Math.max(push, 0.6 * back, 0.75 * slow, 0.72 * land)
         x: spot.x
-        y: all.ground - 12 * (1 - all.ramp(Course.LIFTOFF, 12)) - world.half - spot.h - 1 - 3.6 * world.grain * legs
+        y: all.ground - world.stand * (1 - all.ramp(Course.LIFTOFF, 12)) - world.half - spot.h - 1 - 3.6 * world.grain * legs
         Glow {
             reach: 267
             tint: "#b0ffb468"
@@ -144,11 +153,13 @@ Item {
             rotation: body.spot.turn
             scale: world.grain
             transformOrigin: Item.TopLeft
-            Jets { y: body.jets; t: all.t; twist: body.twist }
+            Jets { y: body.jets; half: all.booster ? 5.8 : all.ship ? 4 : 2.2; reach: all.big ? 42 : 34; t: all.t; twist: body.twist }
             Plume {
                 id: flame
-                y: 28
-                wide: 5
+                y: world.half / world.grain - 0.3
+                wide: all.big ? 10 : 5
+                reach: all.big ? 1.45 : 1
+                methane: all.big ? 0.55 : 0
                 most: Math.max(2, (all.ground + 4 - (all.t > all.course.brake ? all.course.deck : 0) - body.y - Math.cos(body.spot.turn * Course.RAD) * world.half) / world.grain)
                 thin: Course.ramp(700, 2700, body.spot.h)
                 power: body.push * (0.9 + 0.35 * all.ramp(5, 11)) + 0.62 * body.back + 0.8 * body.slow
@@ -231,19 +242,22 @@ Item {
             y: all.camera.y
 
             // Pixels of the scene for one unit of Parts.qml; half of the first stage
-            readonly property real grain: 2.6
-            readonly property real half: 28.25 * grain
+            readonly property real grain: all.big ? 2.1 : 2.6
+            readonly property real half: (all.booster ? 42 : all.ship ? 31 : 28.25) * grain
+            // How high it stands on the pad
+            readonly property real stand: all.booster ? 40 : all.ship ? 0 : 12
             readonly property var one: all.course.watched(all.t)
             readonly property var two: all.course.second(all.t)
-            readonly property bool parted: all.t >= all.course.partedAt
-            readonly property real oneY: all.ground - 12 * (1 - all.ramp(Course.LIFTOFF, 12)) - half - one.h - 1
+            // Starship parts with its engines on, so its flame is there a moment before
+            readonly property bool parted: all.t >= all.course.partedAt - (all.booster ? 0.5 : 0)
+            readonly property real oneY: all.ground - stand * (1 - all.ramp(Course.LIFTOFF, 12)) - half - one.h - 1
             readonly property real twoY: all.ground - 1 - half - two.h
             // It gets smaller on its way to the orbit
             readonly property real twoGrain: grain * (1 - 0.35 * Course.ramp(2, 9, two.age))
-            readonly property real twoBurn: all.ramp(all.course.partedAt + 1.1, all.course.partedAt + 1.7)
+            readonly property real twoBurn: all.booster ? all.ramp(all.course.partedAt - 0.5, all.course.partedAt + 0.2) : all.ramp(all.course.partedAt + 1.1, all.course.partedAt + 1.7)
 
             // The burns: up, back to the land, before the thick air, and the landing
-            readonly property real up: all.ramp(3.6, 5) * (1 - all.ramp(Course.CUTOFF - 0.15, Course.CUTOFF))
+            readonly property real up: all.ship ? 0 : all.ramp(3.6, 5) * (1 - all.ramp(Course.CUTOFF - 0.15, Course.CUTOFF))
             readonly property real back: all.toShip ? 0 : all.ramp(all.course.turned, all.course.turned + 0.5) * (1 - all.ramp(all.course.turnedEnd - 0.2, all.course.turnedEnd))
             readonly property real slow: all.ramp(all.course.entry, all.course.entry + 0.3) * (1 - all.ramp(all.course.entry + 2.4, all.course.entry + 2.6))
             // A lost one has no landing burn
@@ -256,7 +270,7 @@ Item {
             readonly property real engineY: oneY + Math.cos(one.turn * Course.RAD) * half
 
             // Smoke along the way up; the wind pulls it apart
-            WorldBits { kind: 0; count: 302; place: Qt.vector4d(all.course.pad, 0, all.heavy ? 1 : 0, world.half); visible: all.t > Course.LIFTOFF }
+            WorldBits { kind: 0; count: 302; place: Qt.vector4d(all.course.pad, 0, all.booster ? 1.5 : all.heavy ? 1 : 0, world.half); visible: !all.ship && all.t > Course.LIFTOFF }
 
             // Light over the ground
             Glow {
@@ -271,7 +285,8 @@ Item {
             // The sea begins behind the pad. Only the part in the picture is drawn.
             Item {
                 id: sea
-                readonly property real coast: all.course.pad + 700
+                // The ship comes down in the middle of the Indian Ocean
+                readonly property real coast: all.ship ? -1e6 : all.course.pad + 700
                 visible: all.toShip && width > 0
                 x: Math.max(coast, all.camera.x - 40)
                 y: all.ground + 3
@@ -290,7 +305,7 @@ Item {
             // The land, with a beach when there is the sea
             Shape {
                 y: all.ground
-                visible: all.camera.y < 200
+                visible: all.camera.y < 200 && !(all.ship && all.toShip)
                 preferredRendererType: Shape.CurveRenderer
                 id: coastline
                 readonly property real end: all.toShip ? sea.coast : all.course.pad + 4000
@@ -301,10 +316,11 @@ Item {
                         GradientStop { position: 0; color: "#1d1416" }
                         GradientStop { position: 1; color: "#0a0608" }
                     }
-                    PathSvg { path: `M-3000 0 H${coastline.end} q 90 6 150 22 t 130 40 V${all.tall - all.ground + 62} H-3000 Z` }
+                    PathSvg { path: `M-3000 0 H${Math.max(-2900, coastline.end)} q 90 6 150 22 t 130 40 V${all.tall - all.ground + 62} H-3000 Z` }
                 }
             }
             Rectangle {
+                visible: coastline.visible
                 x: all.course.pad - 1200; y: all.ground
                 width: all.toShip ? sea.coast - x : 3000; height: 1.5
                 gradient: Gradient {
@@ -331,7 +347,7 @@ Item {
                     required property var modelData
                     // Landing zone
                     Rectangle {
-                        visible: !all.toShip && all.ending !== "none"
+                        visible: !all.toShip && all.ending !== "none" && !all.big
                         x: place.modelData.zone - 95; y: all.ground + 3
                         width: 190; height: 13; radius: 7
                         color: "#4a4346"
@@ -343,7 +359,7 @@ Item {
                     }
                     // Drone ship
                     Item {
-                        visible: all.toShip
+                        visible: all.toShip && !all.big
                         x: place.modelData.zone - 52 * world.grain; y: all.ground - all.course.deck - 1
                         scale: world.grain
                         transformOrigin: Item.TopLeft
@@ -370,10 +386,10 @@ Item {
             }
 
             // The pad with its mount, four towers against lightning, and the frame that falls back
-            Rectangle { x: all.course.pad - 75; y: all.ground - 7; width: 150; height: 9; color: "#3a3336" }
-            Rectangle { x: all.course.pad - width / 2; y: all.ground - 14; width: all.heavy ? 62 : 34; height: 8; color: "#5a5054" }
+            Rectangle { visible: !all.big; x: all.course.pad - 75; y: all.ground - 7; width: 150; height: 9; color: "#3a3336" }
+            Rectangle { visible: !all.big; x: all.course.pad - width / 2; y: all.ground - 14; width: all.heavy ? 62 : 34; height: 8; color: "#5a5054" }
             Repeater {
-                model: [[-88, 268, "#574b4f"], [92, 268, "#574b4f"], [-150, 330, "#857679"], [152, 330, "#857679"]]
+                model: all.big ? [] : [[-88, 268, "#574b4f"], [92, 268, "#574b4f"], [-150, 330, "#857679"], [152, 330, "#857679"]]
                 Mast {
                     required property var modelData
                     x: all.course.pad + modelData[0]; y: all.ground + 2
@@ -381,7 +397,26 @@ Item {
                     steel: modelData[2]
                 }
             }
+            // Starbase: the launch table and the tower. It is on the side from which nothing comes.
             Shape {
+                visible: all.booster || (all.ship && !all.toShip)
+                x: all.course.pad; y: all.ground
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath { strokeColor: "transparent"; fillColor: "#5a5054"; PathSvg { path: "M-44 -38 H44 V-27 H-44 Z M-40 -27 H-31 L-35 1 H-46 Z M40 -27 H31 L35 1 H46 Z M-14 -27 H-7 V1 H-16 Z M14 -27 H7 V1 H16 Z" } }
+                ShapePath { strokeColor: "transparent"; fillColor: "#8d7f82"; PathSvg { path: "M-44 -38.5 H44 V-36 H-44 Z" } }
+            }
+            Tower {
+                id: tower
+                readonly property int side: all.ship ? 1 : -1
+                visible: all.booster || (all.ship && !all.toShip)
+                x: all.course.pad + side * 28 * world.grain
+                y: all.ground - 176 * world.grain + 2
+                transform: Scale { xScale: tower.side * world.grain; yScale: world.grain }
+                grip: all.booster && all.t < Course.PARTING ? 1 - all.ramp(2.5, 4) : all.ramp(all.course.touch - 1.5, all.course.touch)
+                steel: "#4d4246"; web: "#6d5e62"; edge: "#a08f92"; far: "#6a5c60"
+            }
+            Shape {
+                visible: !all.big
                 x: all.course.pad + (all.heavy ? 31 : 17); y: all.ground - 146
                 width: 20; height: 134
                 scale: 1.24
@@ -397,19 +432,28 @@ Item {
 
             // Smoke from the pad and dust of the landing
             WorldBits {
-                kind: 1; count: 90
+                kind: 1; count: all.booster ? 130 : 90
                 place: Qt.vector4d(all.course.pad, world.up * Math.exp(-world.one.h / 130), 0, 0)
-                visible: all.t > 4 && all.t < 40
+                visible: !all.ship && all.t > 4 && all.t < 40
             }
             Repeater {
                 model: all.course.landing
                 WorldBits {
                     required property var modelData
+                    // Those that hang on the tower only stir the dust below
                     readonly property real touch: all.course.touch + modelData.late
+                    opacity: all.big && !all.toShip ? 0.45 : 1
                     kind: 2; count: 50
                     place: Qt.vector4d(modelData.zone, world.landAt(all.t - modelData.late), touch, all.course.deck)
                     visible: all.ending === "down" && all.t > touch - 1.5
                 }
+            }
+
+            // A stage that falls over in the water
+            WorldBits {
+                kind: 2; count: 50
+                place: Qt.vector4d(all.course.zone + world.half, 0, all.course.touch + 4.1, 0)
+                visible: all.big && all.toShip && all.ending === "down" && all.t > all.course.touch + 2.6
             }
 
             // The upper stage
@@ -417,8 +461,8 @@ Item {
                 visible: world.parted
                 reach: 95
                 tint: "#a0ffd0a0"
-                x: world.two.x + Math.sin(world.two.turn * Course.RAD) * 26 * world.twoGrain - reach
-                y: world.twoY - Math.cos(world.two.turn * Course.RAD) * 26 * world.twoGrain - reach
+                x: world.two.x + Math.sin(world.two.turn * Course.RAD) * (all.big ? 42 : 26) * world.twoGrain - reach
+                y: world.twoY - Math.cos(world.two.turn * Course.RAD) * (all.big ? 42 : 26) * world.twoGrain - reach
                 opacity: 0.7 * world.twoBurn
             }
             Item {
@@ -427,8 +471,32 @@ Item {
                 rotation: world.two.turn
                 scale: world.twoGrain
                 transformOrigin: Item.TopLeft
-                Parts.FalconSecond { x: -2.5; y: -28.25 - 26.8 }
-                Plume { y: -29; wide: 4; thin: 1; power: 0.85 * world.twoBurn }
+                Parts.FalconSecond { visible: !all.big; x: -2.5; y: -28.25 - 26.8 }
+                // Under the ship, so that before the stages part it only leaks out between them
+                Plume { y: all.big ? -42.5 : -29; wide: all.big ? 9 : 4; reach: all.big ? 1.3 : 1; methane: all.big ? 0.55 : 0; thin: 1; power: 0.85 * world.twoBurn }
+                Parts.Starship { visible: all.big; x: -6; y: -42 - 62; t: all.t; transform: Scale { origin.x: 6; xScale: -1 } }
+            }
+
+            // The glowing air behind the ship when it comes back from the orbit
+            Item {
+                id: wake
+                readonly property real heat: all.ship ? all.ramp(0.4, 3) * (1 - all.ramp(8, 12.5)) : 0
+                readonly property var before: all.course.first(all.t - 0.1, 0)
+                visible: heat > 0.01
+                x: world.one.x; y: world.oneY
+                rotation: Math.atan2(world.one.x - before.x, world.one.h - before.h) / Course.RAD
+                scale: world.grain
+                transformOrigin: Item.TopLeft
+                Plume { y: 0; wide: 24; thin: 0.6; reach: 2.8; methane: 0.75; core: 0; power: wake.heat; opacity: 0.6 }
+                // Hot air pressed together in front of the belly
+                Glow {
+                    readonly property real quiver: 0.88 + 0.12 * Math.sin(all.t * 23) * Math.sin(all.t * 14)
+                    reach: 62; x: -reach; y: -reach - 9
+                    tint: "#ffffb890"
+                    opacity: wake.heat * quiver
+                    transform: Scale { origin.x: 62; origin.y: 62; yScale: 0.42 }
+                }
+                Glow { reach: 100; x: -reach; y: -reach - 8; tint: "#b0ff7a60"; opacity: 0.8 * wake.heat }
             }
 
             // The core of Falcon Heavy, with the upper stage on it until they part
@@ -457,14 +525,30 @@ Item {
                     jets: side === 0 ? -24.5 : -20.8
                     returns: true
                     light: all.heavy && all.t < Course.PARTING ? 0.35 : 1
+                    Parts.SuperHeavy { visible: all.booster; fine: true; x: -6; y: -42 }
+                    Parts.Starship { visible: all.booster && !world.parted; x: -6; y: -42 - 62; transform: Scale { origin.x: 6; xScale: -1 } }
+                    Parts.Starship {
+                        visible: all.ship
+                        x: -6; y: -31
+                        transform: Scale { origin.x: 6; xScale: -1 }
+                    }
                     Parts.FalconFirst {
+                        visible: !all.big
                         x: -2.5; y: 28.25 - height
                         side: stage.side !== 0
                         used: all.t > Course.PARTING + 2
                         legs: all.ending === "down" ? stage.legs : 0
                     }
-                    Parts.FalconSecond { x: -2.5; y: -28.25 - 26.8; visible: !all.heavy && !world.parted }
+                    Parts.FalconSecond { x: -2.5; y: -28.25 - 26.8; visible: !all.heavy && !all.big && !world.parted }
                 }
+            }
+            // The arm in front of what it holds
+            Tower.Arm {
+                visible: tower.visible
+                x: tower.x; y: tower.y + 44 * world.grain
+                grip: tower.grip
+                steel: "#3e3438"
+                transform: Scale { xScale: tower.side * world.grain * (0.72 + 0.28 * tower.grip); yScale: world.grain }
             }
         }
     }

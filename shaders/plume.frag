@@ -9,6 +9,8 @@ layout(std140, binding = 0) uniform buf {
     float qt_Opacity;
     float thin;
     float wide;   // of the nozzle, as a part of the width of the item
+    float methane; // 0 = the orange flame of kerosene, 1 = violet
+    float core;   // the white jet in the middle
 };
 
 void main() {
@@ -22,10 +24,11 @@ void main() {
     float body = (1.0 - smoothstep(half_ - soft, half_ + 0.2 * soft, x)) * (0.75 - 0.35 * thin);
     vec4 color = y < 0.3 ? mix(vec4(1.0, 0.886, 0.69, 1.0), vec4(1.0, 0.604, 0.29, 0.88), y / 0.3)
                          : mix(vec4(1.0, 0.604, 0.29, 0.88), vec4(0.816, 0.376, 0.188, 0.0), (y - 0.3) / 0.7);
+    color.rgb = mix(color.rgb, vec3(0.86, 0.62, 1.0) * (1.0 - 0.25 * y), methane * smoothstep(0.0, 0.5, y));
     vec4 sum = vec4(color.rgb, 1.0) * color.a * body;
     // The white core
     float w = wide * 0.64 * (1.0 - 0.5 * y);
-    float core = (1.0 - smoothstep(w - fwidth(x), w + fwidth(x), x)) * max(0.0, 1.0 - 2.0 * y);
-    sum = vec4(1.0, 0.97, 0.92, 1.0) * core + sum * (1.0 - core);
+    float jet = core * (1.0 - smoothstep(w - fwidth(x), w + fwidth(x), x)) * max(0.0, 1.0 - 2.0 * y);
+    sum = vec4(1.0, 0.97, 0.92, 1.0) * jet + sum * (1.0 - jet);
     fragColor = sum * qt_Opacity;
 }

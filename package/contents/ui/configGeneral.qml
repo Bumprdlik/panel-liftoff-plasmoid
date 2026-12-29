@@ -34,7 +34,7 @@ KCM.SimpleKCM {
     // The system tray has its own settings for hiding icons and gives no room to its widgets
     readonly property bool inTray: (Plasmoid.containmentDisplayHints & PlasmaCore.Types.ContainmentDrawsPlasmoidHeading) !== 0
 
-    // The whole flight over the wallpaper, so far only of the Falcons; the rest is in the list
+    // The whole flight over the wallpaper, so far only of the Falcons and Starship; the rest is in the list
     readonly property bool onDesktop: Plasmoid.formFactor === PlasmaCore.Types.Planar
     // The other rockets and the ISS mean nothing on the desktop without the list
     readonly property bool listed: !onDesktop || showList.checked
@@ -44,7 +44,7 @@ KCM.SimpleKCM {
             visible: onDesktop
             Layout.maximumWidth: Kirigami.Units.gridUnit * 18
             wrapMode: Text.WordWrap
-            text: i18nc("@info", "On the desktop the whole flight of a Falcon 9 or Falcon Heavy plays over the wallpaper, about 12 minutes after the real launch, when the landing is known. It goes on under windows, and takes no power while they cover the desktop. The other rockets and the ISS are only in the list.")
+            text: i18nc("@info", "On the desktop the whole flight of a Falcon 9, Falcon Heavy or Starship plays over the wallpaper, about 12 minutes after the real launch, when the landing is known. Starship itself comes back about an hour later. It goes on under windows, and takes no power while they cover the desktop. The other rockets and the ISS are only in the list.")
         }
         QtControls.CheckBox {
             id: showList
@@ -67,12 +67,11 @@ KCM.SimpleKCM {
         }
         QtControls.CheckBox {
             id: showStarship
-            visible: listed
+            Kirigami.FormData.label: listed ? "" : showIss.Kirigami.FormData.label
             text: i18nc("@option:check", "Starship launches and landings")
         }
         QtControls.CheckBox {
             id: showFalcon
-            Kirigami.FormData.label: listed ? "" : showIss.Kirigami.FormData.label
             text: i18nc("@option:check", "Falcon 9 launches and landings")
         }
         QtControls.CheckBox {
@@ -119,7 +118,13 @@ KCM.SimpleKCM {
                     { name: "deskHeavyLand", text: i18nc("@item:inlistbox", "Falcon Heavy, side boosters landing") },
                     { name: "deskHeavyLand+deskCoreShip", text: i18nc("@item:inlistbox", "Falcon Heavy, all three landing") },
                     { name: "deskHeavyLandLost", text: i18nc("@item:inlistbox", "Falcon Heavy, failed landing") },
-                    { name: "deskHeavyShipNone", text: i18nc("@item:inlistbox", "Falcon Heavy without a landing") }
+                    { name: "deskHeavyShipNone", text: i18nc("@item:inlistbox", "Falcon Heavy without a landing") },
+                    { name: "deskSuperLand", text: i18nc("@item:inlistbox", "Starship, booster catch") },
+                    { name: "deskSuperShip", text: i18nc("@item:inlistbox", "Starship, booster splashdown") },
+                    { name: "deskSuperLandLost", text: i18nc("@item:inlistbox", "Starship, booster lost") },
+                    { name: "deskStarLand", text: i18nc("@item:inlistbox", "Starship, ship catch") },
+                    { name: "deskStarShip", text: i18nc("@item:inlistbox", "Starship, ship splashdown") },
+                    { name: "deskStarShipLost", text: i18nc("@item:inlistbox", "Starship, ship lost") }
                 ] : [
                     { name: "iss", text: i18nc("@item:inlistbox", "ISS") },
                     { name: "starshipLaunch", text: i18nc("@item:inlistbox", "Starship launch") },

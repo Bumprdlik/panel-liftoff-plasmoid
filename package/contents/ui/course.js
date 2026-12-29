@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 .pragma library
 
-// The whole flight of a Falcon 9 or Falcon Heavy over the desktop, squeezed into about a minute. The database has no
+// The whole flight of a Falcon 9, Falcon Heavy or Starship over the desktop, squeezed into about a minute. The database has no
 // telemetry, so the way is calculated: up with a gravity turn, then a free fall with the burns of the
 // first stage, back to the land or on to the drone ship. The way up is also in shaders/bits.vert. In units of the scene and seconds, h is up.
 
@@ -14,6 +14,11 @@ const TURNED_END = 10;
 const LANDING = 5.2;
 const DECK = 22;
 const GRAVITY = 22;
+// Never, but still a number that can be counted with
+const NEVER = 1e9;
+// Starship: the arms of the tower hold the booster and the ship this high above the ground
+const HELD_BOOSTER = 126;
+const HELD_SHIP = 202;
 // Falcon Heavy: from its middle to a side booster, how long the core pushes on without them, and how much
 // later the second one lands
 const BESIDE = 14;
@@ -28,12 +33,77 @@ function ramp(a, b, t) {
     return x * x * (3 - 2 * x);
 }
 
+// It touched the water, stands there for a moment and falls over
+function topple(list, zone, half) {
+    for (let a = STEP; a < 9; a += STEP) {
+        const angle = 86 * ramp(0.7, 3.4, a);
+        list.push({
+            x: zone + half * Math.sin(angle * RAD),
+            h: half * (Math.cos(angle * RAD) - 1) - 10 * ramp(0, 1.5, a) + 8 * ramp(2.4, 3.6, a) + 2 * Math.sin(1.7 * a) * ramp(3, 5, a),
+            turn: angle
+        });
+    }
+}
+
+// Starship comes back from the orbit: a glowing belly, a fall on the belly, and the engines that swing it
+// upright at the last moment. The same answers as from plan(), without the way up.
+function glide(toSea, width, height, half) {
+    const BRAKE = 23, BURN = 4.4, SINK = 200;
+    const zone = width / 2 - 60;
+    const floor = toSea ? 0 : HELD_SHIP;
+    const way = [];
+    let x = 0, h = 0;
+    for (let t = 0; t < BRAKE; t += STEP) {
+        x += (540 * (1 - ramp(0, 15, t)) + 6) * STEP;
+        h -= (45 + (SINK - 45) * ramp(3, 14, t)) * STEP;
+        way.push({ x: x, h: h, turn: 32 + 54 * ramp(3, 15, t) + 2.5 * Math.sin(1.9 * t) * ramp(12, 15, t) });
+    }
+    const top = SINK * BURN / 2;
+    for (const p of way) {
+        p.x += zone - 52 - x;
+        p.h += floor + top - h;
+    }
+    const lying = way[way.length - 1].turn;
+    for (let a = 0; a < BURN; a += STEP) {
+        way.push({
+            x: zone - 52 * (1 - ramp(0, 3.6, a)) + 6 * a * (1 - ramp(0, 1, a)),
+            h: floor + top * (1 - a / BURN) ** 2,
+            turn: lying * (1 - ramp(0, 1.8, a)) - 5 * ramp(1.4, 2.1, a) * (1 - ramp(2.4, 3.9, a))
+        });
+    }
+    way.push({ x: zone, h: floor, turn: 0 });
+    if (toSea) {
+        topple(way, zone, half);
+    }
+    const at = t => way[Math.max(0, Math.min(way.length - 1, Math.round(t / STEP)))];
+    const nothing = () => ({ x: 0, h: 0, turn: 0, age: 0 });
+    return {
+        pad: zone, zone: zone, deck: 0,
+        entry: NEVER, turned: NEVER, turnedEnd: NEVER, partedAt: NEVER,
+        brake: BRAKE, touch: BRAKE + BURN,
+        landing: [{ side: 0, zone: zone, late: 0 }],
+        late: () => 0,
+        first: at, watched: at, core: nothing, second: nothing,
+        twist: t => t > BRAKE + BURN ? 0 : (at(t + 0.1).turn - 2 * at(t).turn + at(t - 0.1).turn) / 0.01,
+        camera: t => ({
+            x: (at(t).x - width / 2 + 30) * ramp(250, 1500, at(t).h),
+            y: 110 * Math.log(1 + Math.exp((at(t).h - 0.36 * height) / 110))
+        })
+    };
+}
+
 // The scene is width × height units. Everything that depends on the size of the screen is in here.
 // For Falcon Heavy "first" is the middle between the side boosters.
-function plan(toShip, width, height, heavy = false, returning = true) {
+// "half" is half of the length of what lands. For Super Heavy "toShip" means into the sea.
+function plan(rocket, toShip, width, height, half, returning = true) {
+    if (rocket === "star") {
+        return glide(toShip, width, height, half);
+    }
+    const heavy = rocket === "heavy";
+    const big = rocket === "super";
     // Two boosters need more room before they can turn around
-    const turned = TURNED + (heavy ? 0.6 : 0);
-    const turnedEnd = TURNED_END + (heavy ? 0.6 : 0);
+    const turned = TURNED + (heavy ? 0.6 : big ? -0.8 : 0);
+    const turnedEnd = TURNED_END + (heavy ? 0.6 : big ? -0.8 : 0);
     // From the middle to the landing places of the side boosters
     const spread = !heavy ? 0 : toShip ? 160 : 118;
     const pad = width / 2 - 160;
@@ -74,7 +144,8 @@ function plan(toShip, width, height, heavy = false, returning = true) {
 
     // The upper stage goes on, flatter and faster
     for (let a = 0; a < 14; a += STEP) {
-        if (a > 1.1) {
+        // Starship has its engines running before they part
+        if (a > (big ? 0 : 1.1)) {
             uv += 60 * STEP;
         }
         const ut = ut0 + (heavy ? 12 : 24) * ramp(1, 8, a);
@@ -84,12 +155,14 @@ function plan(toShip, width, height, heavy = false, returning = true) {
     }
 
     // The height of the first stage until the landing burn, which is a parabola that ends at zero speed
-    const floor = toShip ? DECK : 0;
+    const deck = toShip && !big ? DECK : 0;
+    const floor = big && !toShip ? HELD_BOOSTER : deck;
     const fall = [];
     let vy = v * Math.cos(turn * RAD) - 3, entry = 0;
     while (vy >= 0 || h - floor > -vy * LANDING / 2) {
         const t = PARTING + fall.length * STEP;
-        if (!entry && vy < 0 && h < 2300) {
+        // Super Heavy is strong enough without the entry burn
+        if (!entry && !big && vy < 0 && h < 2300) {
             entry = t;
         }
         vy += (entry && t < entry + 2.6 ? 52 : -GRAVITY * (1 - ramp(2600, 900, h) * (vy / 215) ** 2)) * STEP;
@@ -99,7 +172,7 @@ function plan(toShip, width, height, heavy = false, returning = true) {
     const brake = PARTING + fall.length * STEP;
 
     // The speed after the boostback burn that brings it exactly above the landing zone
-    const home = pad - 400;
+    const home = big ? pad : pad - 400;
     const back = (home - x - across * (turned + turnedEnd) / 2)
         / ((turnedEnd - turned) / 2 + brake - PARTING - turnedEnd + LANDING / 2);
     let u = across;
@@ -136,6 +209,9 @@ function plan(toShip, width, height, heavy = false, returning = true) {
         });
     }
     first.push({ x: zone, h: floor, turn: 0 });
+    if (big && toShip) {
+        topple(first, zone, half);
+    }
 
     const at = (list, t) => list[Math.max(0, Math.min(list.length - 1, Math.round(t / STEP)))];
     const middle = width / 2 - 30;
@@ -164,12 +240,12 @@ function plan(toShip, width, height, heavy = false, returning = true) {
     return {
         pad: pad,
         zone: zone,
-        deck: floor,
-        entry: entry,
+        deck: deck,
+        entry: entry || NEVER,
         brake: brake,
         touch: brake + LANDING,
-        turned: toShip ? Infinity : PARTING + turned,
-        turnedEnd: toShip ? Infinity : PARTING + turnedEnd,
+        turned: toShip ? NEVER : PARTING + turned,
+        turnedEnd: toShip ? NEVER : PARTING + turnedEnd,
         partedAt: partedAt,
         // The stages that land: which side they are on, where they land and how much later
         landing: (heavy ? [-1, 1] : [0]).map(side => ({ side: side, zone: zone + side * spread, late: late(Infinity, side) })),
@@ -180,7 +256,7 @@ function plan(toShip, width, height, heavy = false, returning = true) {
             : (beside(t + 0.2, side).turn - 2 * beside(t, side).turn + beside(Math.max(PARTING, t - 0.2), side).turn) / 0.04,
         core: t => t < PARTING ? at(first, t) : at(core, t - PARTING),
         watched: watched,
-        second: t => at(second, t - partedAt),
+        second: t => t < partedAt ? Object.assign({ age: 0 }, at(first, t)) : at(second, t - partedAt),
         // Stands still near the ground; higher up it keeps the first stage in the middle, so the pad
         // goes out of the picture and the landing place comes into it
         camera: t => {

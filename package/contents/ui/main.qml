@@ -244,12 +244,14 @@ PlasmoidItem {
     property double deskStart: 0
     // "deskLand" or "deskShip", with "Lost" or "None" when the first stage does not land; "deskHeavyLand"
     // is Falcon Heavy with its side boosters, "deskCoreShip" the landing of its core. "+" joins two of them.
+    // "deskSuperLand" is Starship until its booster is back, "deskStarLand" the return of the ship; "Ship" means
+    // in the sea for both.
     function playOnDesktop() {
         if (queue.length === 0 || deskStart > 0 || deskItem === null) {
             return;
         }
         const [clip, ...rest] = queue[0].split("+");
-        const [, rocket, place, ending] = /^desk(Heavy|Core)?(Land|Ship)(Lost|None)?$/.exec(clip) ?? [];
+        const [, rocket, place, ending] = /^desk(Heavy|Core|Super|Star)?(Land|Ship)(Lost|None)?$/.exec(clip) ?? [];
         queue = rest.concat(queue.slice(1));
         if (place) {
             // Without a landing it does not turn back either
@@ -387,10 +389,10 @@ PlasmoidItem {
             fullScreen = full;
             covered = full || large || hidden(windows);
         }
-        // Several windows next to each other can cover the desktop too, up to the gaps between them
+        // A large window or several next to each other can cover the desktop too, up to the gaps between them
         function hidden(windows) {
             const free = root.deskItem?.availableScreenRect;
-            if (windows.length < 2 || !free) {
+            if (windows.length === 0 || !free) {
                 return false;
             }
             let seen = 0;
