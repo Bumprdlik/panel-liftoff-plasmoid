@@ -230,8 +230,9 @@ function deskNews(flights, seen, since) {
         const { booster, sides, ship } = flight;
         const starship = flight.kind === "starship";
         const lost = lostInFlight(flight);
-        if (!["falcon", "heavy", "starship"].includes(flight.kind) || !flight.detailed || flight.lostOnPad
-            || (starship ? lost === "Break" : flight.failed)) {
+        // The first stage may come back even when the upper one fails later
+        const back = booster.success || sides.success;
+        if (!["falcon", "heavy", "glenn", "starship"].includes(flight.kind) || !flight.detailed || flight.lostOnPad || (lost && !back)) {
             continue;
         }
         const add = clip => events.push({ clip: clip, name: flight.name });
@@ -239,8 +240,8 @@ function deskNews(flights, seen, since) {
         const place = part => (part.tower ? "Land" : "Ship") + (part.none ? "None" : part.success && (part.tower || part.sea || starship) ? "" : "Lost");
         const played = before.includes("L") && (booster.none || before.includes("B")) && (sides.none || before.includes("T"));
         if (!played && !waiting(booster) && !waiting(sides)) {
-            add(flight.kind === "falcon" ? "desk" + place(booster) : starship ? "deskSuper" + place(booster)
-                : "deskHeavy" + place(sides) + (booster.none ? "" : "+deskCore" + place(booster)));
+            add(flight.kind === "heavy" ? "deskHeavy" + place(sides) + (booster.none ? "" : "+deskCore" + place(booster))
+                : { falcon: "desk", glenn: "deskGlenn", starship: "deskSuper" }[flight.kind] + place(booster));
         }
         if (starship && !lost && ship.success !== null && !before.includes("S")) {
             add("deskStar" + place(ship));

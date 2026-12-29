@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 .pragma library
 
-// The whole flight of a Falcon 9, Falcon Heavy or Starship over the desktop, squeezed into about a minute. The database has no
+// The whole flight of a Falcon 9, Falcon Heavy, New Glenn or Starship over the desktop, squeezed into about a minute. The database has no
 // telemetry, so the way is calculated: up with a gravity turn, then a free fall with the burns of the
 // first stage, back to the land or on to the drone ship. The way up is also in shaders/bits.vert. In units of the scene and seconds, h is up.
 

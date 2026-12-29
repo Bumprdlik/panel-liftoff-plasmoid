@@ -297,38 +297,6 @@ Item {
         Loader { x: 3.8; active: scene.kind === "sls"; sourceComponent: Parts.SlsBooster { } }
     }
 
-    // A tall lattice tower with arms that let the rocket go
-    component Gantry: Item {
-        id: gantry
-        property real tall: 110
-        property color steel: "#3c4753"
-        property var arms: []
-        width: 13
-        height: tall
-        readonly property string bracing: {
-            let path = "";
-            for (let y = 2; y < tall - 6; y += 13) {
-                path += "M1 " + y + " L12 " + (y + 13) + " M12 " + y + " L1 " + (y + 13) + " M1 " + y + " H12 ";
-            }
-            return path;
-        }
-        Shape {
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath { strokeColor: Qt.lighter(gantry.steel, 1.35); strokeWidth: 1.1; fillColor: "transparent"; PathSvg { path: gantry.bracing } }
-            ShapePath { strokeColor: gantry.steel; strokeWidth: 2.4; fillColor: "transparent"; PathSvg { path: "M1.2 0 V" + gantry.tall + " M11.8 0 V" + gantry.tall + " M0 1 H13 M6.5 0 V-9" } }
-        }
-        Repeater {
-            model: gantry.arms
-            Rectangle {
-                required property var modelData
-                readonly property real reach: modelData[1] * (scene.launching ? 1 - 0.75 * scene.ramp(4.3, 5.4) : 1)
-                x: -reach; y: gantry.tall - modelData[0]
-                width: reach; height: 2.2
-                color: gantry.steel; antialiasing: true
-            }
-        }
-    }
-
     // A part that comes down on its engines. Several can come, each at its own time and place.
     component Lander: Item {
         id: lander
@@ -621,12 +589,14 @@ Item {
             }
 
             Gantry {
+                away: scene.launching ? scene.ramp(4.3, 5.4) : 0
                 visible: scene.kind === "glenn" && !scene.landing
                 x: 64.5; y: parent.height - tall - 9
                 tall: 112
                 arms: [[52, 5], [78, 5], [100, 5]]
             }
             Gantry {
+                away: scene.launching ? scene.ramp(4.3, 5.4) : 0
                 visible: scene.kind === "sls" && !scene.landing
                 x: 71; y: parent.height - tall - 12
                 tall: 126
@@ -635,6 +605,7 @@ Item {
             }
             // The pad of Electron is as small as the rocket
             Gantry {
+                away: scene.launching ? scene.ramp(4.3, 5.4) : 0
                 visible: scene.kind === "electron" && !scene.landing
                 x: 58; y: parent.height - tall - 9
                 transformOrigin: Item.BottomLeft

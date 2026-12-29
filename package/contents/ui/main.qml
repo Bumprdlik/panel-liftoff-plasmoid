@@ -243,7 +243,7 @@ PlasmoidItem {
     // When the flight over the desktop started, or 0
     property double deskStart: 0
     // "deskLand" or "deskShip", with "Lost" or "None" when the first stage does not land; "deskHeavyLand"
-    // is Falcon Heavy with its side boosters, "deskCoreShip" the landing of its core. "+" joins two of them.
+    // is Falcon Heavy with its side boosters, "deskGlennShip" New Glenn, "deskCoreShip" the landing of its core. "+" joins two of them.
     // "deskSuperLand" is Starship until its booster is back, "deskStarLand" the return of the ship; "Ship" means
     // in the sea for both.
     function playOnDesktop() {
@@ -251,7 +251,7 @@ PlasmoidItem {
             return;
         }
         const [clip, ...rest] = queue[0].split("+");
-        const [, rocket, place, ending] = /^desk(Heavy|Core|Super|Star)?(Land|Ship)(Lost|None)?$/.exec(clip) ?? [];
+        const [, rocket, place, ending] = /^desk(Heavy|Core|Glenn|Super|Star)?(Land|Ship)(Lost|None)?$/.exec(clip) ?? [];
         queue = rest.concat(queue.slice(1));
         if (place) {
             // Without a landing it does not turn back either

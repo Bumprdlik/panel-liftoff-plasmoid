@@ -227,8 +227,8 @@ Item {
         Tube { width: 8.4; height: 8.6; dark: "#0f1c3a"; light: "#2f4a86" }
         Tube { y: 56; width: 8.4; height: 12; dark: "#0f1c3a"; light: "#2f4a86" }
         // The name, too small to read
-        Rectangle { x: 3.5; y: 15; width: 1.1; height: 9; color: "#3563c9"; opacity: 0.75 }
-        Rectangle { x: 3; y: 34; width: 2; height: 14; color: "#2456c4"; opacity: 0.85 }
+        Rectangle { x: 3.5; y: 15; width: 1.1; height: 9; color: "#3563c9"; opacity: 0.75; antialiasing: true }
+        Rectangle { x: 3; y: 34; width: 2; height: 14; color: "#2456c4"; opacity: 0.85; antialiasing: true }
     }
 
     // Second stage with the big fairing: 40.5 m
