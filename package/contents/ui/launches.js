@@ -66,6 +66,28 @@ function lostOnPad(r) {
         || /static fire|propellant load|before (launch|lift-?off|flight)|(exploded|explosion|anomaly) (while )?on the (launch ?)?pad/i.test(r.failreason || ""));
 }
 
+// Where the launch can be watched: { open: the best stream that needs no account, official: the one of
+// the company itself }, or undefined when the answer says nothing about streams. SpaceX streams only on
+// X, which may want an account, but somebody always shows it on YouTube too.
+function streams(r) {
+    if (!Array.isArray(r.vid_urls)) {
+        return undefined;
+    }
+    const usable = r.vid_urls.filter(v => /^https:\/\/[^\s"'<>\\]+$/.test(v.url ?? "") && !/recap/i.test(v.type?.name ?? ""));
+    const onX = v => /^https:\/\/([a-z]+\.)?(x|twitter)\.com\//i.test(v.url);
+    const official = v => /^official/i.test(v.type?.name ?? "");
+    const points = v => (official(v) ? 1000 : 0) + (v.language?.code === "en" ? 200 : 0)
+        // The picture of the official stream, without anybody talking over it
+        + (/re-?stream/i.test(v.type?.name ?? "") ? 100 : 0) + (v.priority ?? 0);
+    const best = list => {
+        const v = list.sort((a, b) => points(b) - points(a))[0];
+        const site = !v ? "" : onX(v) ? "X" : /^https:\/\/([a-z]+\.)?(youtube\.com|youtu\.be)\//i.test(v.url) ? "YouTube" : v.url.split("/")[2];
+        return v ? { url: v.url, by: String(v.publisher || site).replace(/[<>&]/g, ""), site: site } : null;
+    };
+    const open = best(usable.filter(v => !onX(v))) ?? best(usable);
+    return open ? { open: open, official: best(usable.filter(official)) ?? open } : null;
+}
+
 // Keeps only our rockets and what the widget needs from the list or from the details of one flight
 function simplify(text, now) {
     const answer = JSON.parse(text);
@@ -96,6 +118,7 @@ function simplify(text, now) {
             booster: landing(core),
             sides: rocket.kind === "heavy" ? together((stages ?? []).filter(s => s !== core)) : NO_LANDING,
             ship: rocket.kind === "starship" ? landing(r.rocket?.spacecraft_stage?.[0]) : NO_LANDING,
+            streams: streams(r),
             asked: now
         });
     }
@@ -123,7 +146,12 @@ function mergeList(old, fresh, now) {
         return first || other || f.net < Math.max(end, now + 14 * 24 * HOUR);
     }).map(f => {
         const known = old.find(o => o.id === f.id && o.detailed);
-        return known && f.flown ? Object.assign({}, known, { asked: now, failed: f.failed }) : f;
+        if (known && f.flown) {
+            return Object.assign({}, known, { asked: now, failed: f.failed });
+        }
+        // The list says nothing about the streams
+        f.streams = f.streams ?? old.find(o => o.id === f.id)?.streams;
+        return f;
     });
 }
 
@@ -293,6 +321,11 @@ function onPad(flights, now, since) {
 // An answer about one flight may have moved it, so sort them again
 function upcoming(flights) {
     return flights.filter(f => !f.flown).sort((a, b) => a.net - b.net);
+}
+
+// What the list shows: a flight that can be watched stays there for a while after the launch
+function listed(flights, now) {
+    return flights.filter(f => !f.flown || (f.streams && now - f.net < 45 * MINUTE)).sort((a, b) => a.net - b.net);
 }
 
 function next(flights) {

@@ -31,6 +31,7 @@ KCM.SimpleKCM {
     property alias cfg_inFront: inFront.checked
     property alias cfg_hideIcon: hideIcon.checked
     property alias cfg_showList: showList.checked
+    property alias cfg_officialStream: officialStream.checked
 
     // The system tray has its own settings for hiding icons and gives no room to its widgets
     readonly property bool inTray: (Plasmoid.containmentDisplayHints & PlasmaCore.Types.ContainmentDrawsPlasmoidHeading) !== 0
@@ -102,6 +103,12 @@ KCM.SimpleKCM {
             id: showPadOnDesktop
             visible: onDesktop
             text: showPad.text
+        }
+        QtControls.CheckBox {
+            id: officialStream
+            visible: !onDesktop || showList.checked
+            Kirigami.FormData.label: i18nc("@title:group", "Streams in the list:")
+            text: i18nc("@option:check", "Prefer the official one, even if it is on X")
         }
         RowLayout {
             Kirigami.FormData.label: i18nc("@label:listbox", "Preview:")

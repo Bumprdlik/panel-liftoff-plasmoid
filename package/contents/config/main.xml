@@ -22,6 +22,8 @@
     <entry name="starshipSize" type="Int"><default>100</default><min>50</min><max>170</max></entry>
     <entry name="hideIcon" type="Bool"><default>false</default></entry>
     <!-- The list of launches on the desktop -->
+    <!-- The stream of the company itself, even when it is only on X -->
+    <entry name="officialStream" type="Bool"><default>false</default></entry>
     <entry name="showList" type="Bool"><default>false</default></entry>
     <entry name="makeRoom" type="Bool"><default>false</default></entry>
     <entry name="inFront" type="Bool"><default>true</default></entry>

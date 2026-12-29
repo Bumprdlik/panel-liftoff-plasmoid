@@ -23,6 +23,20 @@ PlasmaExtras.Representation {
     property var timeOf
     property bool inTray: false
     property bool opened: false
+    property bool officialStream: false
+    // A stream has been opened in the browser
+    signal watching()
+
+    // Set only when it is really different, or the list would jump to its beginning
+    property var shown: []
+    function update() {
+        const list = Launches.listed(flights, now);
+        if (JSON.stringify(list) !== JSON.stringify(shown)) {
+            shown = list;
+        }
+    }
+    onFlightsChanged: update()
+    onNowChanged: update()
 
     property double now: Date.now()
     onOpenedChanged: now = Date.now()
@@ -34,6 +48,9 @@ PlasmaExtras.Representation {
     }
 
     function remaining(flight) {
+        if (flight.flown) {
+            return flight.failed ? i18nc("@info the launch", "failed") : i18nc("@info the launch", "launched");
+        }
         const time = Launches.countdown(flight, now);
         if (!time) {
             return Launches.exact(flight) ? i18nc("@info the planned time of the launch is over", "due now") : "";
@@ -69,7 +86,7 @@ PlasmaExtras.Representation {
 
         ListView {
             id: list
-            model: schedule.flights
+            model: schedule.shown
             clip: true
             topMargin: Kirigami.Units.smallSpacing
             bottomMargin: Kirigami.Units.smallSpacing
@@ -79,8 +96,22 @@ PlasmaExtras.Representation {
                 required property var modelData
                 readonly property var parts: modelData.name.split(/: (.*)/)
                 width: ListView.view.width
-                hoverEnabled: false
-                down: false
+                // Where to watch it, known from about an hour before the launch
+                readonly property var stream: modelData.streams?.[schedule.officialStream ? "official" : "open"] ?? null
+                readonly property string watchText: stream ? i18nc("@info:tooltip %1 is a company or a channel, %2 a web site", "Watch in the browser: %1, %2", stream.by, stream.site) : ""
+                hoverEnabled: stream !== null
+                down: stream ? undefined : false
+                focusPolicy: stream ? Qt.StrongFocus : Qt.NoFocus
+                Accessible.description: watchText
+                onClicked: {
+                    if (stream) {
+                        Qt.openUrlExternally(stream.url);
+                        schedule.watching();
+                    }
+                }
+                PlasmaComponents.ToolTip.text: watchText
+                PlasmaComponents.ToolTip.visible: hovered && stream !== null
+                PlasmaComponents.ToolTip.delay: Kirigami.Units.toolTipDelay
 
                 contentItem: RowLayout {
                     spacing: Kirigami.Units.largeSpacing
@@ -107,6 +138,12 @@ PlasmaExtras.Representation {
                     PlasmaComponents.Label {
                         text: schedule.remaining(row.modelData)
                         visible: text !== ""
+                    }
+                    Kirigami.Icon {
+                        visible: row.stream !== null
+                        source: "media-playback-start-symbolic"
+                        implicitWidth: Kirigami.Units.iconSizes.small
+                        implicitHeight: implicitWidth
                     }
                 }
             }

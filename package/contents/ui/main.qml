@@ -597,7 +597,9 @@ PlasmoidItem {
         }
     }
     fullRepresentation: Schedule {
-        flights: Launches.upcoming(root.flights)
+        flights: root.flights
+        officialStream: Plasmoid.configuration.officialStream
+        onWatching: root.expanded = false
         updated: Number(Plasmoid.configuration.listTime)
         anyRocket: Object.values(root.shown).includes(true)
         iss: root.showIss ? root.issLines() : []
