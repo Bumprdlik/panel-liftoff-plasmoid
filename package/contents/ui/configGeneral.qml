@@ -33,7 +33,16 @@ KCM.SimpleKCM {
     // The system tray has its own settings for hiding icons and gives no room to its widgets
     readonly property bool inTray: (Plasmoid.containmentDisplayHints & PlasmaCore.Types.ContainmentDrawsPlasmoidHeading) !== 0
 
+    // The whole flight over the wallpaper, so far only of Falcon 9; the rest is in the list
+    readonly property bool onDesktop: Plasmoid.formFactor === PlasmaCore.Types.Planar
+
     Kirigami.FormLayout {
+        QtControls.Label {
+            visible: onDesktop
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 18
+            wrapMode: Text.WordWrap
+            text: i18nc("@info", "On the desktop the whole flight of a Falcon 9 plays over the wallpaper, about 12 minutes after the real launch, when the landing is known. It waits while a window covers the desktop. The other rockets and the ISS are only in the list.")
+        }
         QtControls.CheckBox {
             id: showIss
             Kirigami.FormData.label: i18nc("@title:group", "Show:")
@@ -71,6 +80,7 @@ KCM.SimpleKCM {
         }
         QtControls.CheckBox {
             id: showPad
+            visible: !onDesktop
             text: i18nc("@option:check", "Rocket waiting on the pad, 15 minutes before the launch")
         }
         RowLayout {
@@ -79,7 +89,12 @@ KCM.SimpleKCM {
                 id: previewed
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 14
                 textRole: "text"
-                model: [
+                model: onDesktop ? [
+                    { name: "deskLand", text: i18nc("@item:inlistbox", "Falcon 9, landing on land") },
+                    { name: "deskShip", text: i18nc("@item:inlistbox", "Falcon 9, landing at sea") },
+                    { name: "deskShipLost", text: i18nc("@item:inlistbox", "Falcon 9, failed landing") },
+                    { name: "deskLandNone", text: i18nc("@item:inlistbox", "Falcon 9 without a landing") }
+                ] : [
                     { name: "iss", text: i18nc("@item:inlistbox", "ISS") },
                     { name: "starshipLaunch", text: i18nc("@item:inlistbox", "Starship launch") },
                     { name: "boosterCatch", text: i18nc("@item:inlistbox", "Starship booster catch") },
@@ -178,6 +193,7 @@ KCM.SimpleKCM {
             }
         }
         RowLayout {
+            visible: !onDesktop
             Kirigami.FormData.label: i18nc("@label:slider", "ISS size:")
             QtControls.Slider {
                 id: size
@@ -203,20 +219,21 @@ KCM.SimpleKCM {
         }
         QtControls.CheckBox {
             id: makeRoom
-            visible: !inTray
+            visible: !inTray && !onDesktop
             text: i18nc("@option:check", "Make room in the panel for the rocket")
         }
         QtControls.CheckBox {
             id: inFront
+            visible: !onDesktop
             text: i18nc("@option:check", "In front of the icons")
         }
         QtControls.CheckBox {
             id: hideIcon
-            visible: !inTray
+            visible: !inTray && !onDesktop
             text: i18nc("@option:check", "Hide the icon of this widget")
         }
         QtControls.Label {
-            visible: hideIcon.checked && !inTray
+            visible: hideIcon.checked && !inTray && !onDesktop
             Layout.maximumWidth: Kirigami.Units.gridUnit * 18
             wrapMode: Text.WordWrap
             font: Kirigami.Theme.smallFont

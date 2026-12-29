@@ -19,6 +19,10 @@ PlasmoidItem {
         || Plasmoid.formFactor === PlasmaCore.Types.Horizontal
     // In the system tray, which is in the panel but draws its own frame and heading around its widgets
     readonly property bool inTray: (Plasmoid.containmentDisplayHints & PlasmaCore.Types.ContainmentDrawsPlasmoidHeading) !== 0
+    // On the desktop the whole flight plays over the wallpaper, under the icons and widgets
+    readonly property bool onDesktop: Plasmoid.formFactor === PlasmaCore.Types.Planar
+    // The item of the whole desktop, or null
+    property Item deskItem: null
     // The item of the whole panel, or null when the widget is not in a panel
     property Item panelItem: null
     // The object with the data inside Plasma's weather widget; it knows the place
@@ -190,7 +194,12 @@ PlasmoidItem {
         const now = Date.now();
         noticeBreak(now);
         const seen = JSON.parse(Plasmoid.configuration.seen);
-        queue = queue.concat(Launches.news(answer.flights.filter(wanted), seen, since).map(e => e.clip));
+        if (onDesktop) {
+            // One flight takes a minute, so only the last one waits until the desktop can be seen
+            queue = queue.concat(Launches.deskNews(answer.flights.filter(wanted), seen, since).map(e => e.clip)).slice(-1);
+        } else {
+            queue = queue.concat(Launches.news(answer.flights.filter(wanted), seen, since).map(e => e.clip));
+        }
         Plasmoid.configuration.seen = JSON.stringify(Launches.remember(answer.flights, seen, now, since));
         // First, so that the launch goes on from the pad
         play();
@@ -202,6 +211,10 @@ PlasmoidItem {
 
     // Plays the next animation, but not under a fullscreen window where nobody would see it
     function play() {
+        if (onDesktop) {
+            playOnDesktop();
+            return;
+        }
         if (queue.length === 0 || show.running || tasks.fullScreen || panelItem === null) {
             return;
         }
@@ -218,8 +231,29 @@ PlasmoidItem {
         show.restart();
     }
 
+    // "deskLand" or "deskShip", with "Lost" or "None" when the first stage does not land
+    function playOnDesktop() {
+        if (queue.length === 0 || deskShow.running || tasks.covered || deskItem === null) {
+            return;
+        }
+        const [, place, ending] = /^desk(Land|Ship)(Lost|None)?$/.exec(queue[0]) ?? [];
+        queue = queue.slice(1);
+        if (place) {
+            desk.toShip = place === "Ship";
+            desk.ending = ending ? ending.toLowerCase() : "down";
+            desk.progress = 0;
+            desk.active = true;
+            deskShow.duration = desk.item.duration * 1000;
+            deskShow.start();
+        }
+    }
+
     function startPreview(name) {
-        if (name === "iss") {
+        if (onDesktop) {
+            queue = [name];
+            deskShow.stop();
+            play();
+        } else if (name === "iss") {
             preview.restart();
         } else {
             queue = [name].concat(queue);
@@ -287,22 +321,33 @@ PlasmoidItem {
     TaskManager.TasksModel {
         id: tasks
         property bool fullScreen: false
+        // A maximized window hides the desktop too
+        property bool covered: false
         filterByScreen: true
         screenGeometry: (root.panelItem?.plasmoid ?? Plasmoid.containment)?.screenGeometry ?? Qt.rect(0, 0, 0, 0)
         filterByCurrentVirtualDesktop: true
         filterMinimized: true
         groupMode: TaskManager.TasksModel.GroupDisabled
         function update() {
-            let found = false;
-            for (let row = 0; row < count && !found; ++row) {
-                found = data(makeModelIndex(row), TaskManager.AbstractTasksModel.IsFullScreen) === true;
+            let full = false;
+            let large = false;
+            for (let row = 0; row < count && !full; ++row) {
+                full = data(makeModelIndex(row), TaskManager.AbstractTasksModel.IsFullScreen) === true;
+                large = large || data(makeModelIndex(row), TaskManager.AbstractTasksModel.IsMaximized) === true;
             }
-            fullScreen = found;
+            fullScreen = full;
+            covered = full || large;
         }
         onCountChanged: update()
         onDataChanged: update()
         Component.onCompleted: update()
         onFullScreenChanged: Qt.callLater(root.play)
+        onCoveredChanged: {
+            if (deskShow.running) {
+                deskShow.paused = covered;
+            }
+            Qt.callLater(root.play);
+        }
     }
 
     function plan() {
@@ -563,16 +608,54 @@ PlasmoidItem {
         t: waiting ? 0 : progress * duration
     }
 
+    NumberAnimation {
+        id: deskShow
+        target: desk
+        property: "progress"
+        from: 0
+        to: 1
+        onStopped: desk.active = false
+        onFinished: Qt.callLater(root.play)
+    }
+
+    // Exists only while it plays
+    Loader {
+        id: desk
+        property real progress: 0
+        property bool toShip: false
+        property string ending: "down"
+        parent: root.deskItem ?? root
+        anchors.fill: parent
+        // Over the wallpaper, under everything else
+        z: -1
+        active: false
+        sourceComponent: Flight {
+            toShip: desk.toShip
+            ending: desk.ending
+            size: Plasmoid.configuration.starshipSize / 100
+            // The desktop goes on under the panels
+            covered: {
+                const free = root.deskItem?.availableScreenRect;
+                return free && free.height > 0 ? Math.max(0, height - free.y - free.height) : 0;
+            }
+            t: desk.progress * duration
+        }
+    }
+
     // Plasma has no API for drawing over a panel, so find the panel's own item among the parents:
     // it is the nearest one that belongs to another plasmoid, the panel itself. The system tray in
     // between does not count, and its icons behind the arrow are in a window that hangs on the panel.
     function findPanel() {
-        let item = inPanel ? root.parent : null;
+        let item = inPanel || onDesktop ? root.parent : null;
         while (item) {
             if (item.plasmoid && item.plasmoid !== root.plasmoid && !/systemtray/.test(item.plasmoid.pluginName)) {
                 break;
             }
             item = item.parent ?? item.Window.window?.visualParent ?? null;
+        }
+        if (onDesktop) {
+            deskItem = item;
+            return deskItem !== null;
         }
         // An icon that moves behind the arrow of the tray has no window until the tray opens; the panel
         // is still the same

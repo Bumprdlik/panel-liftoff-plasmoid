@@ -219,6 +219,27 @@ function news(flights, seen, since) {
     return events;
 }
 
+// The same for the desktop, where the whole flight of a Falcon 9 plays at once. So it waits until the
+// landing is known; "Land" and "Ship" say where. A flight that failed is left to the panel.
+function deskNews(flights, seen, since) {
+    const events = [];
+    for (const flight of flights) {
+        const before = missed(flight, since) ? ALL : seen[flight.id] ?? "";
+        const part = flight.booster;
+        if (flight.kind !== "falcon" || !flight.detailed || flight.failed || flight.lostOnPad) {
+            continue;
+        }
+        const place = part.tower ? "Land" : "Ship";
+        if (part.none && !before.includes("L")) {
+            events.push({ clip: "desk" + place + "None", name: flight.name });
+        } else if (part.success !== null && !before.includes("B")) {
+            // Down on the water on purpose is not on the ship either
+            events.push({ clip: "desk" + place + (part.success && (part.tower || part.sea) ? "" : "Lost"), name: flight.name });
+        }
+    }
+    return events;
+}
+
 function remember(flights, seen, now, since) {
     const result = {};
     for (const flight of flights) {
