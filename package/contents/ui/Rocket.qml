@@ -45,7 +45,8 @@ Item {
     })[kind]
     // When the side boosters come off and when the stages part
     readonly property bool sided: kind === "heavy" || kind === "sls"
-    readonly property real sideAt: !sided ? Infinity : kind === "sls" ? 10.5 : 11.5
+    // At about a third of the way, but in a short panel not before the engines are above the tower
+    readonly property real sideAt: !sided ? Infinity : Math.max(11.5, Math.min(partAt - 1.5, 5.5 + Math.sqrt(2 * ((kind === "sls" ? 150 : 92) - 14) / acceleration)))
     readonly property real partAt: kind === "glenn" ? 17 : kind === "sls" ? 16 : 15
     readonly property bool rud: act.endsWith("Rud") && !standing
     // Lost on the drone ship
@@ -767,12 +768,14 @@ Item {
             }
             // The thick smoke of the solid boosters stays along the whole way
             Repeater {
-                model: scene.kind === "sls" && scene.launching ? 46 : 0
+                id: trail
+                readonly property real step: (Math.min(scene.sideAt, scene.boom) - 5.5) / 56
+                model: scene.kind === "sls" && scene.launching ? 56 : 0
                 Rectangle {
                     required property int index
-                    readonly property real since: 5.5 + (Math.min(scene.sideAt, scene.boom) - 5.5) * index / 46
+                    readonly property real since: 5.5 + trail.step * index
                     readonly property real age: scene.t - since
-                    readonly property real gap: scene.climbAt(since + 0.11) - scene.climbAt(since)
+                    readonly property real gap: scene.climbAt(since + trail.step) - scene.climbAt(since)
                     readonly property real r: 6 + 9 * (1 - Math.exp(-Math.max(0, age) / 1.8))
                     x: 56 - r + 2.5 * Math.sin(index * 2.4) - 1.2 * Math.max(0, age)
                     y: scene.tall - scene.climbAt(since) + 16 - r
