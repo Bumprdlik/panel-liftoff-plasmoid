@@ -110,6 +110,17 @@ Item {
         }
     }
 
+    // Cold gas near the top of a stage that turns it, on the side away from which the top goes
+    component Jet: ShaderEffect {
+        readonly property real t: all.t
+        property real twist: 0
+        property real power: Course.ramp(4, 30, twist)
+        visible: power > 0.02
+        width: 34
+        height: 22
+        fragmentShader: "../shaders/jet.frag.qsb"
+    }
+
     // A stage with its flame and the light around it; what it looks like goes inside
     component Stage: Item {
         id: body
@@ -122,6 +133,8 @@ Item {
         property real push: 0
         property bool returns: false
         property real light: 1
+        property real twist: 0
+        property real jets: -24.5
         readonly property real back: !returns || all.toShip ? 0 : Course.ramp(all.course.turned, all.course.turned + 0.5, time) * (1 - Course.ramp(all.course.turnedEnd - 0.2, all.course.turnedEnd, time))
         readonly property real slow: !returns ? 0 : Course.ramp(all.course.entry, all.course.entry + 0.3, time) * (1 - Course.ramp(all.course.entry + 2.4, all.course.entry + 2.6, time))
         readonly property real land: returns ? world.landAt(time) : 0
@@ -142,6 +155,8 @@ Item {
             rotation: body.spot.turn
             scale: world.grain
             transformOrigin: Item.TopLeft
+            Jet { x: 2.2; y: body.jets - height / 2; twist: -body.twist }
+            Jet { x: -2.2; y: body.jets - height / 2; twist: body.twist; transform: Scale { xScale: -1 } }
             Plume {
                 id: flame
                 y: 28
@@ -449,6 +464,9 @@ Item {
                     time: all.t - all.course.late(all.t, side)
                     at: all.course.first(all.t, side)
                     push: world.up
+                    twist: all.course.twist(all.t, side)
+                    // Under the nose cone of a side booster
+                    jets: side === 0 ? -24.5 : -20.8
                     returns: true
                     light: all.heavy && all.t < Course.PARTING ? 0.35 : 1
                     Parts.FalconFirst {
@@ -458,17 +476,6 @@ Item {
                         legs: all.ending === "down" ? stage.legs : 0
                     }
                     Parts.FalconSecond { x: -2.5; y: -28.25 - 26.8; visible: !all.heavy && !world.parted }
-                }
-            }
-            // The cold gas that turns it around
-            Repeater {
-                model: all.course.landing
-                WorldBits {
-                    required property var modelData
-                    readonly property var at: all.course.first(all.t, modelData.side)
-                    kind: 3; count: 16
-                    place: Qt.vector4d(at.x, all.ground - 1 - world.half - at.h, at.turn * Course.RAD, all.toShip ? 5 : 2)
-                    visible: all.t > Course.PARTING && all.t < Course.PARTING + 9
                 }
             }
         }

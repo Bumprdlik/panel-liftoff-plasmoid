@@ -12,7 +12,7 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     float t;
-    float kind;   // 0 trail, 1 smoke of the pad, 2 dust of the landing, 3 gas, 4 cloud, 5 stars, 6 waves
+    float kind;   // 0 trail, 1 smoke of the pad, 2 dust of the landing, 4 cloud, 5 stars, 6 waves
     float count;
     float wide;
     float tall;
@@ -87,15 +87,6 @@ void main() {
         at = vec2(place.x + side * (12.0 + 130.0 * v) * (1.0 - exp(-age / 1.1)), ground - place.w - 0.05 * r);
         lit = 0.85 * place.y;
         alpha = age > 0.0 ? 0.3 * exp(-age / 2.4) : 0.0;
-    } else if (kind < 3.5) {
-        // Cold gas from the top that turns the stage around, first to one side and then to the other
-        // place: middle of the stage, its tilt, when the other side begins
-        float way = i < 8.0 ? 1.0 : -1.0;
-        float age = t - 23.9 - mod(i, 8.0) * 0.07 - (i < 8.0 ? 0.0 : place.w);
-        float out_ = way * (8.0 + 60.0 * age);
-        r = 4.0 + 20.0 * max(age, 0.0);
-        at = place.xy + vec2(sin(place.z) * 62.0 - cos(place.z) * out_, -cos(place.z) * 62.0 - sin(place.z) * out_);
-        alpha = age > 0.0 && age < 1.1 ? 0.28 * (1.0 - age / 1.1) : 0.0;
     } else if (kind < 4.5) {
         // place: middle of the cloud, its height, how near it is, opacity. The nearer ones move faster.
         inWorld = false;

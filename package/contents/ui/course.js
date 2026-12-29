@@ -175,6 +175,9 @@ function plan(toShip, width, height, heavy = false, returning = true) {
         landing: (heavy ? [-1, 1] : [0]).map(side => ({ side: side, zone: zone + side * spread, late: late(Infinity, side) })),
         late: late,
         first: beside,
+        // How hard a stage is being turned, in degrees per second squared; clockwise is above 0
+        twist: (t, side) => t < PARTING ? 0
+            : (beside(t + 0.2, side).turn - 2 * beside(t, side).turn + beside(Math.max(PARTING, t - 0.2), side).turn) / 0.04,
         core: t => t < PARTING ? at(first, t) : at(core, t - PARTING),
         watched: watched,
         second: t => at(second, t - partedAt),
