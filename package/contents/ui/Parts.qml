@@ -187,9 +187,52 @@ Item {
 
     // Second stage with the fairing: 5.9 m
     component ElectronSecond: Item {
+        id: electron
+        // Seconds since the fairing opened, and since the empty batteries were thrown away; 0 = not yet
+        property real open: 0
+        property real lighter: 0
         width: 2.2
         height: 7
-        Outline { width: 2.2; height: 7; dark: "#15181c"; light: "#4a525b"; path: "M0 7 V2.6 C0 1.3 0.5 0.4 1.1 0 C1.7 0.4 2.2 1.3 2.2 2.6 V7 Z" }
+        Outline { visible: electron.open <= 0; width: 2.2; height: 7; dark: "#15181c"; light: "#4a525b"; path: "M0 7 V2.6 C0 1.3 0.5 0.4 1.1 0 C1.7 0.4 2.2 1.3 2.2 2.6 V7 Z" }
+        Item {
+            visible: electron.open > 0
+            // The satellite on the kick stage
+            Rectangle { x: 0.6; y: 1.5; width: 1; height: 1.7; color: "#b9c0c8"; antialiasing: true }
+            Rectangle { x: 0.35; y: 1.7; width: 0.3; height: 1.3; color: "#3d5f9c"; antialiasing: true }
+            Rectangle { x: 1.55; y: 1.7; width: 0.3; height: 1.3; color: "#3d5f9c"; antialiasing: true }
+            Rectangle { x: 0.5; y: 3.2; width: 1.2; height: 1; color: "#d2a548"; antialiasing: true }
+            Tube { y: 4.2; width: 2.2; height: 2.8; dark: "#15181c"; light: "#4a525b" }
+            // The two halves only fly on, so the stage leaves them behind
+            Repeater {
+                model: [-1, 1]
+                Item {
+                    id: shell
+                    required property int modelData
+                    x: 1.1 + modelData * (2.6 * electron.open + 0.5 * electron.open ** 2)
+                    y: 4.2 + 3.6 * electron.open ** 2
+                    rotation: modelData * (70 * electron.open + 8 * electron.open ** 2)
+                    transformOrigin: Item.TopLeft
+                    visible: electron.open < 6
+                    Outline {
+                        x: -1.1; y: -4.2
+                        width: 1.1; height: 4.2; wide: 2.2; dark: "#15181c"; light: "#5d6771"
+                        path: "M1.1 0 C0.5 0.4 0 1.3 0 2.6 V4.2 H1.1 Z"
+                        transform: Scale { origin.x: 1.1; xScale: -shell.modelData }
+                    }
+                }
+            }
+            Repeater {
+                model: [-1, 1]
+                Rectangle {
+                    required property int modelData
+                    visible: electron.lighter > 0 && electron.lighter < 6
+                    x: 0.6 + modelData * (0.9 + 2 * electron.lighter); y: 5.4 + 4 * electron.lighter ** 2
+                    width: 1; height: 1.2; radius: 0.2
+                    rotation: modelData * 110 * electron.lighter
+                    color: "#c3c9cf"; antialiasing: true
+                }
+            }
+        }
         Tube { y: 4.7; width: 2.2; height: 1.8; dark: "#8f1c16"; light: "#e8473a" }
     }
 

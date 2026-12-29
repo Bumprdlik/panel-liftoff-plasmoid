@@ -7,6 +7,7 @@
  */
 import QtQuick
 import QtQuick.Shapes
+import "course.js" as Course
 
 Item {
     id: recovery
@@ -19,23 +20,21 @@ Item {
 
     readonly property bool heli: act !== "electronSplash"
     readonly property bool dropped: act === "electronDrop"
-    readonly property real catchAt: 11.5
-    readonly property real dropAt: dropped ? 16.5 : Infinity
-    // Under the parachute it sinks steadily, so that it would touch the sea at 18 s
-    readonly property real sinking: 9
-    readonly property real caughtHeight: sinking * (18 - catchAt)
+    readonly property real catchAt: Course.CAUGHT
+    readonly property real dropAt: dropped ? Course.DROPPED : Infinity
+    // Under the parachute it sinks steadily
+    readonly property real sinking: Course.SINKING
+    readonly property real caughtHeight: sinking * (Course.SINKS - catchAt)
     readonly property real carried: caughtHeight + 14
-    readonly property real splashAt: dropped ? dropAt + carried / 30 + 0.66 : heli ? Infinity : 18
+    readonly property real splashAt: dropped ? dropAt + carried / 30 + 0.66 : heli ? Infinity : Course.SINKS
     // Length from the bottom of the stage to the small parachute that the hook takes
     readonly property real stack: 41
 
     function ramp(a, b) {
-        const x = Math.max(0, Math.min(1, (t - a) / (b - a)));
-        return x * x * (3 - 2 * x);
+        return Course.ramp(a, b, t);
     }
     function heightAt(time) {
-        const falling = Math.max(0, from - 18 * sinking) * Math.pow(1 - Math.min(1, time / 5.5), 2);
-        return sinking * (18 - time) + falling;
+        return Course.sink(from, time);
     }
     readonly property bool held: heli && t >= catchAt && t < dropAt
     // The bottom of the stage above the sea

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 .pragma library
 
-// The whole flight of a Falcon 9, Falcon Heavy, New Glenn or Starship over the desktop, squeezed into about a minute. The database has no
+// The whole flight of a Falcon 9, Falcon Heavy, New Glenn, Electron or Starship over the desktop, squeezed into about a minute. The database has no
 // telemetry, so the way is calculated: up with a gravity turn, then a free fall with the burns of the
 // first stage, back to the land or on to the drone ship. The way up is also in shaders/bits.vert. In units of the scene and seconds, h is up.
 
@@ -24,6 +24,14 @@ const HELD_SHIP = 202;
 const BESIDE = 14;
 const ALONE = 6;
 const LATER = 0.7;
+// Electron, in units of Parts.qml: half of its first stage, how fast it sinks under the parachute and for how
+// long, and when the helicopter takes it and lets it go. How its first stage leans when the parachute opens
+const HALF_ELECTRON = 7.2;
+const SINKING = 9;
+const SINKS = 18;
+const CAUGHT = 11.5;
+const DROPPED = 16.5;
+const LEANING = 25;
 const STEP = 1 / 120;
 const RAD = Math.PI / 180;
 
@@ -31,6 +39,22 @@ const RAD = Math.PI / 180;
 function ramp(a, b, t) {
     const x = Math.max(0, Math.min(1, (t - a) / (b - a)));
     return x * x * (3 - 2 * x);
+}
+
+// The height of Electron's first stage a seconds after the first parachute; at 0 s it falls faster by 2 / 5.5
+// of what is above the steady sinking
+function sink(from, a) {
+    return SINKING * (SINKS - a) + Math.max(0, from - SINKS * SINKING) * Math.pow(1 - Math.min(1, a / 5.5), 2);
+}
+
+// The same with the helicopter that takes it, as the camera should see it
+function carried(from, a, ending) {
+    if (ending === "down" || a < CAUGHT) {
+        return Math.max(0, sink(from, a));
+    }
+    const s = a - CAUGHT;
+    const height = SINKING * (SINKS - CAUGHT - s * Math.exp(-1.6 * s)) + 14 * ramp(1, 4.5, s);
+    return ending === "drop" ? height * (1 - ramp(DROPPED, DROPPED + 2.7, a)) : height;
 }
 
 // It touched the water, stands there for a moment and falls over
@@ -95,12 +119,16 @@ function glide(toSea, width, height, half) {
 // The scene is width × height units. Everything that depends on the size of the screen is in here.
 // For Falcon Heavy "first" is the middle between the side boosters.
 // "half" is half of the length of what lands. For Super Heavy "toShip" means into the sea.
-function plan(rocket, toShip, width, height, half, returning = true) {
+// "ending" is the one of Flight.qml.
+function plan(rocket, toShip, width, height, half, ending = "down") {
     if (rocket === "star") {
         return glide(toShip, width, height, half);
     }
     const heavy = rocket === "heavy";
     const big = rocket === "super";
+    const small = rocket === "electron";
+    const returning = ending !== "none";
+    const grain = half / HALF_ELECTRON;
     // Two boosters need more room before they can turn around
     const turned = TURNED + (heavy ? 0.6 : big ? -0.8 : 0);
     const turnedEnd = TURNED_END + (heavy ? 0.6 : big ? -0.8 : 0);
@@ -155,14 +183,16 @@ function plan(rocket, toShip, width, height, half, returning = true) {
     }
 
     // The height of the first stage until the landing burn, which is a parabola that ends at zero speed
-    const deck = toShip && !big ? DECK : 0;
+    const deck = toShip && !big && !small ? DECK : 0;
     const floor = big && !toShip ? HELD_BOOSTER : deck;
     const fall = [];
     let vy = v * Math.cos(turn * RAD) - 3, entry = 0;
-    while (vy >= 0 || h - floor > -vy * LANDING / 2) {
+    // Electron has no engine for the landing, it falls until its speed fits to the parachute
+    const falling = () => small ? h > grain * (SINKS * SINKING + (-vy / grain - SINKING) * 5.5 / 2) : h - floor > -vy * LANDING / 2;
+    while (vy >= 0 || falling()) {
         const t = PARTING + fall.length * STEP;
         // Super Heavy is strong enough without the entry burn
-        if (!entry && !big && vy < 0 && h < 2300) {
+        if (!entry && !big && !small && vy < 0 && h < 2300) {
             entry = t;
         }
         vy += (entry && t < entry + 2.6 ? 52 : -GRAVITY * (1 - ramp(2600, 900, h) * (vy / 215) ** 2)) * STEP;
@@ -187,6 +217,11 @@ function plan(rocket, toShip, width, height, half, returning = true) {
             const k = ramp(8, 20, a);
             const lean = -Math.min(62, Math.atan2(u, Math.max(60, down)) / RAD);
             angle = (turn + (-72 - turn) * ramp(1.2, 8, a)) * (1 - k) + lean * k;
+            if (small) {
+                // Nobody turns the one that is not coming back
+                const last = ramp(brake - PARTING - 5, brake - PARTING - 0.5, a);
+                angle = returning ? angle * (1 - last) - LEANING * last : turn + 5 * a;
+            }
         } else {
             u = a < turned ? across : a < turnedEnd ? across + (back - across) * (a - turned) / (turnedEnd - turned) : back;
             const k = ramp(turnedEnd + 0.6, turnedEnd + 7, a);
@@ -196,10 +231,17 @@ function plan(rocket, toShip, width, height, half, returning = true) {
         x += u * STEP;
         first.push({ x: x, h: fall[i][0], turn: angle });
     }
-    const zone = toShip ? x + u * LANDING / 2 : home;
+    const zone = small ? x + 2 * u : toShip ? x + u * LANDING / 2 : home;
     const top = h - floor;
     const leaning = first[first.length - 1].turn;
-    for (let a = 0; a < LANDING; a += STEP) {
+    for (let a = 0; small && a < 27; a += STEP) {
+        first.push({
+            x: ending === "lost" ? x + u * a : zone - 2 * u * (1 - Math.min(1, a / 4)) ** 2,
+            h: ending === "lost" ? Math.max(0, h + vy * a) : grain * carried(h / grain, a, ending),
+            turn: -LEANING * (ending === "lost" ? 1 : 1 - ramp(1.5, 4, a))
+        });
+    }
+    for (let a = 0; !small && a < LANDING; a += STEP) {
         const left = 1 - a / LANDING;
         first.push({
             x: x + u * (a - a * a / LANDING / 2),
@@ -208,7 +250,9 @@ function plan(rocket, toShip, width, height, half, returning = true) {
             turn: leaning * (1 - ramp(0, 2.2, a)) + (toShip ? 4 : -4) * ramp(1.2, 2.2, a) * (1 - ramp(2.4, 3.9, a))
         });
     }
-    first.push({ x: zone, h: floor, turn: 0 });
+    if (!small) {
+        first.push({ x: zone, h: floor, turn: 0 });
+    }
     if (big && toShip) {
         topple(first, zone, half);
     }
@@ -235,15 +279,24 @@ function plan(rocket, toShip, width, height, half, returning = true) {
             turn: p.turn + side * 7 * ramp(0, 1.2, a) * (1 - ramp(1.6, 4, a))
         };
     };
-    // With nothing to land the camera stays with the core
-    const watched = t => heavy && !returning && t >= PARTING ? at(core, t - PARTING) : at(first, t - late(t, 1) * (heavy ? 0.5 : 0));
+    // With nothing to land the camera stays with the core, or with the upper stage of Electron, which flies away
+    // from it at the end
+    const leaving = a => {
+        const p = at(second, a);
+        const k = ramp(7.5, 14, a);
+        return { x: p.x - 0.42 * width * k, h: p.h - 0.12 * height * k, turn: p.turn };
+    };
+    const watched = t => small && !returning && t >= PARTING ? leaving(t - PARTING) : heavy && !returning && t >= PARTING ? at(core, t - PARTING) : at(first, t - late(t, 1) * (heavy ? 0.5 : 0));
     return {
         pad: pad,
         zone: zone,
         deck: deck,
         entry: entry || NEVER,
         brake: brake,
-        touch: brake + LANDING,
+        // Electron: when it falls into the sea
+        touch: !small ? brake + LANDING : ending === "down" ? brake + SINKS : ending === "drop" ? brake + DROPPED + 3.1 : NEVER,
+        // and the height at which the parachute opens, in units of Parts.qml
+        from: h / grain,
         turned: toShip ? NEVER : PARTING + turned,
         turnedEnd: toShip ? NEVER : PARTING + turnedEnd,
         partedAt: partedAt,
@@ -252,7 +305,7 @@ function plan(rocket, toShip, width, height, half, returning = true) {
         late: late,
         first: beside,
         // How hard a stage is being turned, in degrees per second squared; clockwise is above 0
-        twist: (t, side) => t < PARTING ? 0
+        twist: (t, side) => t < PARTING || (small && !returning) ? 0
             : (beside(t + 0.2, side).turn - 2 * beside(t, side).turn + beside(Math.max(PARTING, t - 0.2), side).turn) / 0.04,
         core: t => t < PARTING ? at(first, t) : at(core, t - PARTING),
         watched: watched,
