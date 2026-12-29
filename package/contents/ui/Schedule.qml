@@ -45,6 +45,9 @@ PlasmaExtras.Representation {
     }
 
     collapseMarginsHint: true
+    // Page would take it from the list, and the list is as wide as the page
+    implicitWidth: Layout.preferredWidth
+    implicitHeight: Layout.preferredHeight
     Layout.minimumWidth: Kirigami.Units.gridUnit * 16
     Layout.minimumHeight: Kirigami.Units.gridUnit * 14
     Layout.preferredWidth: Kirigami.Units.gridUnit * 22

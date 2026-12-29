@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 .pragma library
 
-// The whole flight of a Falcon 9, Falcon Heavy, New Glenn, Electron or Starship over the desktop, squeezed into about a minute. The database has no
+// The whole flight of a Falcon 9, Falcon Heavy, New Glenn, SLS, Electron or Starship over the desktop, squeezed into about a minute. The database has no
 // telemetry, so the way is calculated: up with a gravity turn, then a free fall with the burns of the
 // first stage, back to the land or on to the drone ship. The way up is also in shaders/bits.vert. In units of the scene and seconds, h is up.
 
@@ -24,6 +24,11 @@ const HELD_SHIP = 202;
 const BESIDE = 14;
 const ALONE = 6;
 const LATER = 0.7;
+// SLS: half of its core stage in units of Parts.qml, how long that goes on without the solid boosters, and how
+// long Orion then waits for the engine of the upper stage
+const HALF_SLS = 45.35;
+const ALONE_SLS = 8;
+const COASTS = 5.5;
 // Electron, in units of Parts.qml: half of its first stage, how fast it sinks under the parachute and for how
 // long, and when the helicopter takes it and lets it go. How its first stage leans when the parachute opens
 const HALF_ELECTRON = 7.2;
@@ -127,6 +132,11 @@ function plan(rocket, toShip, width, height, half, ending = "down") {
     const heavy = rocket === "heavy";
     const big = rocket === "super";
     const small = rocket === "electron";
+    const solid = rocket === "sls";
+    // With side boosters, so there is a core that goes on without them
+    const sided = heavy || solid;
+    const alone = solid ? ALONE_SLS : ALONE;
+    const besides = solid ? 7.3 * half / HALF_SLS : BESIDE;
     const returning = ending !== "none";
     const grain = half / HALF_ELECTRON;
     // Two boosters need more room before they can turn around
@@ -151,32 +161,32 @@ function plan(rocket, toShip, width, height, half, ending = "down") {
     // The core of Falcon Heavy goes on with the upper stage, then it only flies on
     const core = [];
     let ux = x, uh = h, uv = v + 4, ut0 = turn;
-    if (heavy) {
+    if (sided) {
         let cv = v, ct = turn;
-        for (let a = 0; a < ALONE + 9; a += STEP) {
-            if (a < ALONE - 0.4) {
+        for (let a = 0; a < alone + 9; a += STEP) {
+            if (a < alone - 0.4) {
                 cv += 48 * STEP;
-                ct = turn + 14 * ramp(0.5, ALONE, a);
+                ct = turn + 14 * ramp(0.5, alone, a);
             }
-            core.push({ x: ux, h: uh, turn: ct + 16 * ramp(ALONE + 2, ALONE + 9, a) });
+            core.push({ x: ux, h: uh, turn: ct + 16 * ramp(alone + 2, alone + 9, a) });
             ux += cv * Math.sin(ct * RAD) * STEP;
-            uh += (cv * Math.cos(ct * RAD) - GRAVITY * Math.max(0, a - ALONE)) * STEP;
+            uh += (cv * Math.cos(ct * RAD) - GRAVITY * Math.max(0, a - alone)) * STEP;
         }
-        const parted = core[Math.round(ALONE / STEP)];
+        const parted = core[Math.round(alone / STEP)];
         ux = parted.x;
         uh = parted.h;
         uv = cv + 22;
         ut0 = ct;
     }
-    const partedAt = PARTING + (heavy ? ALONE : 0);
+    const partedAt = PARTING + (sided ? alone : 0);
 
     // The upper stage goes on, flatter and faster
-    for (let a = 0; a < 14; a += STEP) {
+    for (let a = 0; a < 16; a += STEP) {
         // Starship has its engines running before they part
-        if (a > (big ? 0 : 1.1)) {
+        if (a > (big ? 0 : solid ? COASTS : 1.1)) {
             uv += 60 * STEP;
         }
-        const ut = ut0 + (heavy ? 12 : 24) * ramp(1, 8, a);
+        const ut = ut0 + (sided ? 12 : 24) * ramp(1, 8, a);
         ux += uv * Math.sin(ut * RAD) * STEP;
         uh += uv * Math.cos(ut * RAD) * STEP;
         second.push({ x: ux, h: uh, turn: ut, age: a });
@@ -192,7 +202,7 @@ function plan(rocket, toShip, width, height, half, ending = "down") {
     while (vy >= 0 || falling()) {
         const t = PARTING + fall.length * STEP;
         // Super Heavy is strong enough without the entry burn
-        if (!entry && !big && !small && vy < 0 && h < 2300) {
+        if (!entry && !big && !small && !solid && vy < 0 && h < 2300) {
             entry = t;
         }
         vy += (entry && t < entry + 2.6 ? 52 : -GRAVITY * (1 - ramp(2600, 900, h) * (vy / 215) ** 2)) * STEP;
@@ -217,7 +227,9 @@ function plan(rocket, toShip, width, height, half, ending = "down") {
             const k = ramp(8, 20, a);
             const lean = -Math.min(62, Math.atan2(u, Math.max(60, down)) / RAD);
             angle = (turn + (-72 - turn) * ramp(1.2, 8, a)) * (1 - k) + lean * k;
-            if (small) {
+            if (solid) {
+                angle = turn;
+            } else if (small) {
                 // Nobody turns the one that is not coming back
                 const last = ramp(brake - PARTING - 5, brake - PARTING - 0.5, a);
                 angle = returning ? angle * (1 - last) - LEANING * last : turn + 5 * a;
@@ -268,25 +280,26 @@ function plan(rocket, toShip, width, height, half, ending = "down") {
             return p;
         }
         if (t < PARTING) {
-            return { x: p.x + side * BESIDE * Math.cos(p.turn * RAD), h: p.h - side * BESIDE * Math.sin(p.turn * RAD), turn: p.turn };
+            return { x: p.x + side * besides * Math.cos(p.turn * RAD), h: p.h - side * besides * Math.sin(p.turn * RAD), turn: p.turn };
         }
         const a = t - PARTING;
-        const off = side * (BESIDE + 104 * ramp(-0.6, 2.8, a));
+        const off = side * (besides + (solid ? (side < 0 ? 330 : 190) * ramp(0, 2.8, a) : 104 * ramp(-0.6, 2.8, a)));
         const k = ramp(11, 20, a);
         return {
             x: p.x + off * Math.cos(tilt) * (1 - k) + side * spread * k,
             h: p.h - off * Math.sin(tilt) * (1 - k),
-            turn: p.turn + side * 7 * ramp(0, 1.2, a) * (1 - ramp(1.6, 4, a))
+            // Those of SLS only fall and tumble
+            turn: p.turn + side * (solid ? 9 * a + 4 * a * a : 7 * ramp(0, 1.2, a) * (1 - ramp(1.6, 4, a)))
         };
     };
-    // With nothing to land the camera stays with the core, or with the upper stage of Electron, which flies away
-    // from it at the end
+    // With nothing to land the camera stays with the core, or with the upper stage of Electron and SLS, which flies
+    // away from it at the end
     const leaving = a => {
         const p = at(second, a);
         const k = ramp(7.5, 14, a);
         return { x: p.x - 0.42 * width * k, h: p.h - 0.12 * height * k, turn: p.turn };
     };
-    const watched = t => small && !returning && t >= PARTING ? leaving(t - PARTING) : heavy && !returning && t >= PARTING ? at(core, t - PARTING) : at(first, t - late(t, 1) * (heavy ? 0.5 : 0));
+    const watched = t => (small || solid) && !returning && t >= partedAt ? leaving(t - partedAt) : sided && !returning && t >= PARTING ? at(core, t - PARTING) : at(first, t - late(t, 1) * (heavy ? 0.5 : 0));
     return {
         pad: pad,
         zone: zone,
@@ -301,11 +314,11 @@ function plan(rocket, toShip, width, height, half, ending = "down") {
         turnedEnd: toShip ? NEVER : PARTING + turnedEnd,
         partedAt: partedAt,
         // The stages that land: which side they are on, where they land and how much later
-        landing: (heavy ? [-1, 1] : [0]).map(side => ({ side: side, zone: zone + side * spread, late: late(Infinity, side) })),
+        landing: (sided ? [-1, 1] : [0]).map(side => ({ side: side, zone: zone + side * spread, late: late(Infinity, side) })),
         late: late,
         first: beside,
         // How hard a stage is being turned, in degrees per second squared; clockwise is above 0
-        twist: (t, side) => t < PARTING || (small && !returning) ? 0
+        twist: (t, side) => t < PARTING || solid || (small && !returning) ? 0
             : (beside(t + 0.2, side).turn - 2 * beside(t, side).turn + beside(Math.max(PARTING, t - 0.2), side).turn) / 0.04,
         core: t => t < PARTING ? at(first, t) : at(core, t - PARTING),
         watched: watched,

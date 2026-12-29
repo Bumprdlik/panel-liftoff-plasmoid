@@ -1,5 +1,5 @@
 /*
- * The whole flight of a Falcon 9, Falcon Heavy, New Glenn, Electron or Starship over the desktop, with a camera that follows what lands.
+ * The whole flight of a Falcon 9, Falcon Heavy, New Glenn, SLS, Electron or Starship over the desktop, with a camera that follows what lands.
  * Everything is a function of the time t, so any moment can be drawn. The way is in course.js.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
@@ -11,7 +11,7 @@ import "course.js" as Course
 Item {
     id: all
 
-    // "falcon", "heavy", "core" = only the landing of the middle stage of Falcon Heavy, "glenn", "electron", "super" = Starship
+    // "falcon", "heavy", "core" = only the landing of the middle stage of Falcon Heavy, "glenn", "sls", "electron", "super" = Starship
     // until its booster is back, "star" = the return of the ship itself
     property string rocket: "falcon"
     readonly property bool heavy: rocket === "heavy"
@@ -20,7 +20,8 @@ Item {
     readonly property bool big: booster || ship
     readonly property bool glenn: rocket === "glenn"
     readonly property bool electron: rocket === "electron"
-    readonly property bool falcon: !big && !glenn && !electron
+    readonly property bool sls: rocket === "sls"
+    readonly property bool falcon: !big && !glenn && !electron && !sls
     // Where the first stage lands: at sea, or on land. Starship lands in the water or in the arms of the tower.
     property bool toShip: false
     // "down" = it lands, "lost" = the scene ends before the crash, "none" = it does not try to land. Electron comes down on
@@ -40,7 +41,7 @@ Item {
     readonly property var course: Course.plan(rocket, toShip, wide, tall - covered / unit, world.half, ending)
     readonly property real start: rocket === "core" ? Course.PARTING + 9 : 0
     readonly property real duration: parachute ? course.brake + 26 : ending === "down" ? course.touch + course.landing[course.landing.length - 1].late + 8
-        : ending === "lost" ? course.brake + 2.4 : course.partedAt + (heavy ? 7 : electron ? 13.5 : 9)
+        : ending === "lost" ? course.brake + 2.4 : course.partedAt + (heavy ? 7 : electron ? 13.5 : sls ? 14 : 9)
 
     readonly property var camera: course.camera(t)
     readonly property real ground: tall - 46 - covered / unit
@@ -136,6 +137,9 @@ Item {
         property real push: 0
         property bool returns: false
         property real light: 1
+        // The solid boosters of SLS, and the hydrogen of its core, which hardly shows
+        property bool solid: false
+        property bool hydrogen: false
         property real twist: 0
         property real jets: -24.5
         readonly property real back: !returns || all.toShip ? 0 : Course.ramp(all.course.turned, all.course.turned + 0.5, time) * (1 - Course.ramp(all.course.turnedEnd - 0.2, all.course.turnedEnd, time))
@@ -146,7 +150,7 @@ Item {
         x: spot.x
         y: all.ground - world.stand * (1 - all.ramp(Course.LIFTOFF, 12)) - world.half - spot.h - 1 - (all.glenn ? 4.2 : 3.6) * world.grain * legs
         Glow {
-            reach: all.electron ? 190 : 267
+            reach: all.electron ? 190 : all.sls ? 340 : 267
             tint: "#b0ffb468"
             x: -Math.sin(body.spot.turn * Course.RAD) * world.half - reach
             y: Math.cos(body.spot.turn * Course.RAD) * world.half - reach
@@ -165,9 +169,10 @@ Item {
                 // The parts of Electron are drawn larger
                 scale: world.finer
                 transformOrigin: Item.TopLeft
-                wide: all.big ? 10 : all.glenn ? 7.5 : 5
-                reach: all.big ? 1.45 : all.glenn ? 1.25 : 1
-                methane: all.big ? 0.55 : all.glenn ? 0.9 : 0
+                wide: all.big ? 10 : all.glenn || body.hydrogen ? 7.5 : body.solid ? 6 : 5
+                reach: body.solid ? 2.1 : all.big ? 1.45 : all.glenn ? 1.25 : 1
+                methane: all.big ? 0.55 : body.hydrogen ? 1 : all.glenn ? 0.9 : 0
+                opacity: body.hydrogen ? 0.6 : 1
                 most: Math.max(2, (all.ground + 4 - (all.t > all.course.brake ? all.course.deck : 0) - body.y - Math.cos(body.spot.turn * Course.RAD) * world.half) / world.grain / world.finer)
                 thin: Course.ramp(700, 2700, body.spot.h)
                 power: body.push * (0.9 + 0.35 * all.ramp(5, 11)) + 0.62 * body.back + 0.8 * body.slow
@@ -250,13 +255,13 @@ Item {
             y: all.camera.y
 
             // Pixels of the scene for one unit of Parts.qml; half of the first stage
-            readonly property real grain: all.big ? 2.1 : all.glenn ? 2.35 : all.electron ? 6.5 : 2.6
+            readonly property real grain: all.big ? 2.1 : all.glenn ? 2.35 : all.sls ? 2.3 : all.electron ? 6.5 : 2.6
             readonly property real finer: all.electron ? 0.36 : 1
-            readonly property real half: (all.booster ? 42 : all.ship ? 31 : all.glenn ? 34 : all.electron ? Course.HALF_ELECTRON : 28.25) * grain
+            readonly property real half: (all.booster ? 42 : all.ship ? 31 : all.glenn ? 34 : all.electron ? Course.HALF_ELECTRON : all.sls ? Course.HALF_SLS : 28.25) * grain
             // From the middle of the first stage to the upper one
-            readonly property real joint: all.booster ? 42 : all.glenn ? 34 : all.electron ? 7.2 : 26
+            readonly property real joint: all.booster ? 42 : all.glenn ? 34 : all.sls ? 45.35 : all.electron ? 7.2 : 26
             // How high it stands on the pad
-            readonly property real stand: all.booster ? 40 : all.ship ? 0 : 12
+            readonly property real stand: all.booster ? 40 : all.ship ? 0 : all.sls ? 32 : 12
             readonly property var one: all.course.watched(all.t)
             readonly property var two: all.course.second(all.t)
             // Starship parts with its engines on, so its flame is there a moment before
@@ -264,11 +269,14 @@ Item {
             readonly property real oneY: all.ground - stand * (1 - all.ramp(Course.LIFTOFF, 12)) - half - one.h - 1
             readonly property real twoY: all.ground - 1 - half - two.h
             // It gets smaller on its way to the orbit
-            readonly property real twoGrain: grain * (1 - 0.35 * Course.ramp(2, 9, two.age))
-            readonly property real twoBurn: all.booster ? all.ramp(all.course.partedAt - 0.5, all.course.partedAt + 0.2) : all.ramp(all.course.partedAt + 1.1, all.course.partedAt + 1.7)
+            readonly property real twoGrain: grain * (1 - 0.35 * Course.ramp(all.sls ? 7 : 2, all.sls ? 15 : 9, two.age))
+            readonly property real twoBurn: all.booster ? all.ramp(all.course.partedAt - 0.5, all.course.partedAt + 0.2) : all.sls ? all.ramp(all.course.partedAt + Course.COASTS, all.course.partedAt + Course.COASTS + 0.6) : all.ramp(all.course.partedAt + 1.1, all.course.partedAt + 1.7)
+
+            // When Orion throws its escape tower away
+            readonly property real bareAt: Course.PARTING + 3.2
 
             // The burns: up, back to the land, before the thick air, and the landing
-            readonly property real up: all.ship ? 0 : all.ramp(3.6, 5) * (1 - all.ramp(Course.CUTOFF - 0.15, Course.CUTOFF))
+            readonly property real up: all.ship ? 0 : (all.sls ? 0.25 * all.ramp(3.6, 4.4) + 0.75 * all.ramp(4.85, 5.1) : all.ramp(3.6, 5)) * (1 - all.ramp(Course.CUTOFF - 0.15, Course.CUTOFF))
             readonly property real back: all.toShip ? 0 : all.ramp(all.course.turned, all.course.turned + 0.5) * (1 - all.ramp(all.course.turnedEnd - 0.2, all.course.turnedEnd))
             readonly property real slow: all.ramp(all.course.entry, all.course.entry + 0.3) * (1 - all.ramp(all.course.entry + 2.4, all.course.entry + 2.6))
             // A lost one has no landing burn
@@ -281,7 +289,7 @@ Item {
             readonly property real engineY: oneY + Math.cos(one.turn * Course.RAD) * half
 
             // Smoke along the way up; the wind pulls it apart
-            WorldBits { kind: 0; count: 302; place: Qt.vector4d(all.course.pad, 0, all.booster ? 1.5 : all.heavy || all.glenn ? 1 : all.electron ? -0.8 : 0, world.half); visible: !all.ship && all.t > Course.LIFTOFF }
+            WorldBits { kind: 0; count: 302; place: Qt.vector4d(all.course.pad, 0, all.booster ? 1.5 : all.heavy || all.glenn ? 1 : all.electron ? -0.8 : all.sls ? 2.2 : 0, world.half); visible: !all.ship && all.t > Course.LIFTOFF }
 
             // Light over the ground
             Glow {
@@ -386,7 +394,7 @@ Item {
                     // Drone ship
                     Item {
                         id: droneShip
-                        visible: all.toShip && !all.big && !all.electron
+                        visible: all.toShip && !all.big && !all.electron && !all.sls
                         // Jacklyn of Blue Origin is longer
                         readonly property real along: world.grain * (all.glenn ? 1.25 : 1)
                         x: place.modelData.zone - 52 * along; y: all.ground - all.course.deck - 1
@@ -434,11 +442,32 @@ Item {
                 away: all.ramp(4.3, 5.4)
                 steel: "#75686b"
             }
+            // SLS stands on its mobile launcher with a tall tower
+            Gantry {
+                visible: all.sls
+                x: all.course.pad + 15 * world.grain; y: all.ground - (tall + 12) * world.grain
+                scale: world.grain
+                transformOrigin: Item.TopLeft
+                tall: 132
+                arms: [[86, 10], [98, 12], [109, 12]]
+                away: all.ramp(4.3, 5.4)
+                steel: "#75686b"
+            }
+            Shape {
+                visible: all.sls
+                x: all.course.pad; y: all.ground
+                scale: world.grain
+                transformOrigin: Item.TopLeft
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath { strokeColor: "transparent"; fillColor: "#5a5054"; PathSvg { path: "M-25 -14 H31 V-8 H-25 Z M-23 -8 H-17 L-15 0 H-25 Z M23 -8 H29 L31 0 H21 Z" } }
+                ShapePath { strokeColor: "transparent"; fillColor: "#8d7f82"; PathSvg { path: "M-25 -14.2 H31 V-13.2 H-25 Z" } }
+            }
             // The pad with its mount, four towers against lightning, and the frame that falls back
-            Rectangle { visible: !all.big; x: all.course.pad - width / 2; y: all.ground - 7; width: all.electron ? 116 : 150; height: 9; color: "#3a3336" }
-            Rectangle { visible: !all.big; x: all.course.pad - width / 2; y: all.ground - 14; width: all.heavy ? 62 : all.glenn ? 46 : all.electron ? 26 : 34; height: 8; color: "#5a5054" }
+            Rectangle { visible: !all.big; x: all.course.pad - width / 2; y: all.ground - 7; width: all.electron ? 116 : all.sls ? 210 : 150; height: 9; color: "#3a3336" }
+            Rectangle { visible: !all.big && !all.sls; x: all.course.pad - width / 2; y: all.ground - 14; width: all.heavy ? 62 : all.glenn ? 46 : all.electron ? 26 : 34; height: 8; color: "#5a5054" }
             Repeater {
-                model: all.big ? [] : all.electron ? [[-66, 205, "#574b4f"], [78, 205, "#574b4f"]] : [[-88, 268, "#574b4f"], [92, 268, "#574b4f"], [-150, 330, "#857679"], [152, 330, "#857679"]]
+                model: all.big ? [] : all.electron ? [[-66, 205, "#574b4f"], [78, 205, "#574b4f"]]
+                    : all.sls ? [[-150, 400, "#574b4f"], [205, 400, "#574b4f"], [-215, 440, "#857679"]] : [[-88, 268, "#574b4f"], [92, 268, "#574b4f"], [-150, 330, "#857679"], [152, 330, "#857679"]]
                 Mast {
                     required property var modelData
                     x: all.course.pad + modelData[0]; y: all.ground + 2
@@ -481,7 +510,7 @@ Item {
 
             // Smoke from the pad and dust of the landing
             WorldBits {
-                kind: 1; count: all.booster ? 130 : all.electron ? 56 : 90
+                kind: 1; count: all.booster || all.sls ? 130 : all.electron ? 56 : 90
                 place: Qt.vector4d(all.course.pad, world.up * Math.exp(-world.one.h / 130), 0, 0)
                 visible: !all.ship && all.t > 4 && all.t < 40
             }
@@ -510,7 +539,7 @@ Item {
             Glow {
                 visible: world.parted
                 reach: 95
-                tint: all.glenn ? "#90a8c8ff" : "#a0ffd0a0"
+                tint: all.glenn || all.sls ? "#90a8c8ff" : "#a0ffd0a0"
                 x: world.two.x + Math.sin(world.two.turn * Course.RAD) * world.joint * world.twoGrain - reach
                 y: world.twoY - Math.cos(world.two.turn * Course.RAD) * world.joint * world.twoGrain - reach
                 opacity: 0.7 * world.twoBurn
@@ -523,6 +552,12 @@ Item {
                 transformOrigin: Item.TopLeft
                 Parts.FalconSecond { visible: all.falcon; x: -2.5; y: -28.25 - 26.8 }
                 Parts.GlennSecond { visible: all.glenn; x: -4.2; y: -34 - 48.6 }
+                Parts.SlsUpper {
+                    visible: all.sls
+                    x: -5; y: -45.35 - height
+                    bare: Math.max(0, all.t - world.bareAt)
+                    arrays: Course.ramp(1.2, 4.6, world.two.age)
+                }
                 Parts.ElectronSecond {
                     visible: all.electron
                     x: -1.1; y: -14.2
@@ -532,13 +567,13 @@ Item {
                 // Under the ship, so that before the stages part it only leaks out between them
                 // The hydrogen of New Glenn hardly shows
                 Plume {
-                    y: all.big ? -42.5 : all.glenn ? -34.5 : all.electron ? -7.3 : -29
+                    y: all.big ? -42.5 : all.glenn ? -34.5 : all.sls ? -45.5 : all.electron ? -7.3 : -29
                     scale: world.finer
                     transformOrigin: Item.TopLeft
-                    wide: all.big ? 9 : all.glenn ? 6 : 4
+                    wide: all.big ? 9 : all.glenn ? 6 : all.sls ? 3 : 4
                     reach: all.big ? 1.3 : 1
-                    methane: all.big ? 0.55 : all.glenn ? 1 : 0
-                    opacity: all.glenn ? 0.6 : 1
+                    methane: all.big ? 0.55 : all.glenn || all.sls ? 1 : 0
+                    opacity: all.glenn || all.sls ? 0.6 : 1
                     thin: 1
                     power: 0.85 * world.twoBurn
                 }
@@ -567,14 +602,17 @@ Item {
                 Glow { reach: 100; x: -reach; y: -reach - 8; tint: "#b0ff7a60"; opacity: 0.8 * wake.heat }
             }
 
-            // The core of Falcon Heavy, with the upper stage on it until they part
+            // The core of Falcon Heavy or SLS, with the upper stage on it until they part
             Stage {
-                visible: all.heavy
+                visible: all.heavy || all.sls
+                hydrogen: all.sls
                 at: all.course.core(all.t)
                 push: all.ramp(3.6, 5) * (1 - all.ramp(all.course.partedAt - 0.55, all.course.partedAt - 0.4))
-                light: 0.6
-                Parts.FalconFirst { x: -2.5; y: -28.25 }
-                Parts.FalconSecond { x: -2.5; y: -28.25 - 26.8; visible: !world.parted }
+                light: all.sls ? 0.6 - 0.3 * all.ramp(Course.CUTOFF, Course.PARTING + 1) : 0.6
+                Parts.FalconFirst { visible: all.heavy; x: -2.5; y: -28.25 }
+                Parts.FalconSecond { x: -2.5; y: -28.25 - 26.8; visible: all.heavy && !world.parted }
+                Parts.SlsCore { visible: all.sls; x: -5; y: -45.35 }
+                Parts.SlsUpper { visible: all.sls && !world.parted; x: -5; y: -45.35 - height; bare: Math.max(0, all.t - world.bareAt) }
             }
 
             // What lands: the first stage, or the side boosters. Falcon 9 has the upper stage on it until they part.
@@ -588,12 +626,14 @@ Item {
                     // The second booster is a little late
                     time: all.t - all.course.late(all.t, side)
                     at: all.course.first(all.t, side)
-                    push: world.up
+                    // The solid boosters burn out slowly
+                    push: all.sls ? all.ramp(4.85, 5.1) * (1 - 0.75 * all.ramp(Course.CUTOFF - 1, Course.CUTOFF)) * (1 - all.ramp(Course.PARTING - 0.3, Course.PARTING + 0.15)) : world.up
+                    solid: all.sls
                     twist: all.course.twist(all.t, side)
                     // Under the nose cone of a side booster
                     jets: side !== 0 ? -20.8 : all.booster ? -39.5 : all.ship ? -22 : all.glenn ? -24 : all.electron ? -6.4 : -24.5
                     returns: true
-                    light: all.heavy && all.t < Course.PARTING ? 0.35 : 1
+                    light: all.heavy && all.t < Course.PARTING ? 0.35 : all.sls ? 0.6 : 1
                     Parts.SuperHeavy { visible: all.booster; fine: true; x: -6; y: -42 }
                     Parts.Starship { visible: all.booster && !world.parted; x: -6; y: -42 - 62; transform: Scale { origin.x: 6; xScale: -1 } }
                     Parts.Starship {
@@ -611,6 +651,7 @@ Item {
                     Parts.FalconSecond { x: -2.5; y: -28.25 - 26.8; visible: all.falcon && !all.heavy && !world.parted }
                     Parts.GlennFirst { visible: all.glenn; x: -4.2; y: -34; legs: all.ending === "down" ? stage.legs : 0 }
                     Parts.GlennSecond { visible: all.glenn && !world.parted; x: -4.2; y: -34 - 48.6 }
+                    Parts.SlsBooster { visible: all.sls; x: -2.2; y: 45.35 - height }
                     Parts.ElectronFirst { visible: all.electron; x: -1.1; y: -7.2 }
                     Parts.ElectronSecond { visible: all.electron && !world.parted; x: -1.1; y: -14.2 }
                 }

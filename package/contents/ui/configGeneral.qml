@@ -34,9 +34,9 @@ KCM.SimpleKCM {
     // The system tray has its own settings for hiding icons and gives no room to its widgets
     readonly property bool inTray: (Plasmoid.containmentDisplayHints & PlasmaCore.Types.ContainmentDrawsPlasmoidHeading) !== 0
 
-    // The whole flight over the wallpaper, so far without SLS; the rest is in the list
+    // The whole flight over the wallpaper
     readonly property bool onDesktop: Plasmoid.formFactor === PlasmaCore.Types.Planar
-    // The other rockets and the ISS mean nothing on the desktop without the list
+    // The ISS means nothing on the desktop without the list
     readonly property bool listed: !onDesktop || showList.checked
 
     Kirigami.FormLayout {
@@ -44,7 +44,7 @@ KCM.SimpleKCM {
             visible: onDesktop
             Layout.maximumWidth: Kirigami.Units.gridUnit * 18
             wrapMode: Text.WordWrap
-            text: i18nc("@info", "On the desktop the whole flight of a Falcon 9, Falcon Heavy, New Glenn, Electron or Starship plays over the wallpaper, about 12 minutes after the real launch, when the landing is known; an Electron without a landing plays sooner. Starship itself comes back about an hour later. It goes on under windows, and takes no power while they cover the desktop. The other rockets and the ISS are only in the list.")
+            text: i18nc("@info", "On the desktop the whole flight of a rocket plays over the wallpaper, about 12 minutes after the real launch, when the landing is known; one without a landing plays sooner. Starship itself comes back about an hour later. A flight goes on under windows, and takes no power while they cover the desktop. The ISS is only in the list.")
         }
         QtControls.CheckBox {
             id: showList
@@ -90,7 +90,6 @@ KCM.SimpleKCM {
         }
         QtControls.CheckBox {
             id: showSls
-            visible: listed
             text: i18nc("@option:check", "SLS launches")
         }
         QtControls.CheckBox {
@@ -119,6 +118,7 @@ KCM.SimpleKCM {
                     { name: "deskHeavyShipNone", text: i18nc("@item:inlistbox", "Falcon Heavy without a landing") },
                     { name: "deskGlennShip", text: i18nc("@item:inlistbox", "New Glenn, landing at sea") },
                     { name: "deskGlennShipLost", text: i18nc("@item:inlistbox", "New Glenn, failed landing") },
+                    { name: "deskSlsShipNone", text: i18nc("@item:inlistbox", "SLS launch") },
                     { name: "deskElectronShipNone", text: i18nc("@item:inlistbox", "Electron without a landing") },
                     { name: "deskElectronShip", text: i18nc("@item:inlistbox", "Electron splashdown") },
                     { name: "deskElectronShipHeli", text: i18nc("@item:inlistbox", "Electron caught by a helicopter") },

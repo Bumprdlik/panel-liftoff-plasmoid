@@ -320,9 +320,51 @@ Item {
 
     // Everything above: the upper stage, Orion and its escape tower
     component SlsUpper: Item {
+        id: orion
+        // Seconds since the escape tower left with its cover, 0 = not yet, and how far the solar arrays are unfolded
+        property real bare: 0
+        property real arrays: 0
         width: 10
         height: 27.8
-        Outline { width: 10; height: 27.8; path: "M1.7 27.8 V16.6 C2 14 4 12.4 4.35 9.6 V8.6 L3.7 7.4 H4.3 V1.4 L5 0 L5.7 1.4 V7.4 H6.3 L5.65 8.6 V9.6 C6 12.4 8 14 8.3 16.6 V27.8 Z" }
+        Item {
+            visible: orion.bare > 0
+            // Two of the four arrays are seen from the side
+            Repeater {
+                model: [-1, 1]
+                Item {
+                    required property int modelData
+                    visible: orion.arrays > 0
+                    x: 5 + modelData * 3.3; y: 18.6
+                    transform: Scale { xScale: modelData * orion.arrays }
+                    Rectangle { y: 0.55; width: 16; height: 0.3; color: "#c9ced4"; antialiasing: true }
+                    Repeater {
+                        model: 3
+                        Rectangle { required property int index; x: 1.2 + 5 * index; y: -0.7; width: 4.6; height: 2.8; color: "#2f4f94"; border.color: "#93a8d8"; border.width: 0.3; antialiasing: true }
+                    }
+                }
+            }
+            Outline { width: 10; height: 27.8; path: "M1.7 27.8 V16.8 H8.3 V27.8 Z" }
+            Outline { width: 10; height: 17; wide: 8.4; dark: "#8d8378"; light: "#e9e2d8"; path: "M1.9 16.8 L3.9 12.7 Q5 12.2 6.1 12.7 L8.1 16.8 Z" }
+        }
+        // The tower flies ahead and to the side
+        Item {
+            visible: orion.bare > 0 && orion.bare < 4
+            x: 9 * orion.bare ** 2; y: -26 * orion.bare ** 1.7
+            width: 10; height: 16.6
+            rotation: 24 * orion.bare
+            Repeater {
+                model: [-1, 1]
+                Rectangle {
+                    required property int modelData
+                    x: 4.6 + modelData * 1.1; y: 3
+                    width: 0.8; height: 7; radius: 0.4
+                    rotation: -modelData * 14
+                    color: "#ffd08a"; opacity: Math.max(0, 1 - orion.bare / 1.3); antialiasing: true
+                }
+            }
+            Outline { width: 10; height: 16.6; path: "M1.7 16.6 C2 14 4 12.4 4.35 9.6 V8.6 L3.7 7.4 H4.3 V1.4 L5 0 L5.7 1.4 V7.4 H6.3 L5.65 8.6 V9.6 C6 12.4 8 14 8.3 16.6 Z" }
+        }
+        Outline { visible: orion.bare <= 0; width: 10; height: 27.8; path: "M1.7 27.8 V16.6 C2 14 4 12.4 4.35 9.6 V8.6 L3.7 7.4 H4.3 V1.4 L5 0 L5.7 1.4 V7.4 H6.3 L5.65 8.6 V9.6 C6 12.4 8 14 8.3 16.6 V27.8 Z" }
         Rectangle { x: 1.7; y: 21; width: 6.6; height: 0.5; color: "#8b939c" }
         Rectangle { x: 1.7; y: 16.6; width: 6.6; height: 0.4; color: "#8b939c" }
         // NASA
