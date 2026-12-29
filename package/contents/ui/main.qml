@@ -239,7 +239,8 @@ PlasmoidItem {
         const [, place, ending] = /^desk(Land|Ship)(Lost|None)?$/.exec(queue[0]) ?? [];
         queue = queue.slice(1);
         if (place) {
-            desk.toShip = place === "Ship";
+            // Without a landing it does not turn back either
+            desk.toShip = place === "Ship" || ending === "None";
             desk.ending = ending ? ending.toLowerCase() : "down";
             desk.progress = 0;
             desk.active = true;

@@ -93,7 +93,7 @@ KCM.SimpleKCM {
                     { name: "deskLand", text: i18nc("@item:inlistbox", "Falcon 9, landing on land") },
                     { name: "deskShip", text: i18nc("@item:inlistbox", "Falcon 9, landing at sea") },
                     { name: "deskShipLost", text: i18nc("@item:inlistbox", "Falcon 9, failed landing") },
-                    { name: "deskLandNone", text: i18nc("@item:inlistbox", "Falcon 9 without a landing") }
+                    { name: "deskShipNone", text: i18nc("@item:inlistbox", "Falcon 9 without a landing") }
                 ] : [
                     { name: "iss", text: i18nc("@item:inlistbox", "ISS") },
                     { name: "starshipLaunch", text: i18nc("@item:inlistbox", "Starship launch") },
