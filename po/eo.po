@@ -1,0 +1,503 @@
+# Esperanto translation. Corrections from native speakers are welcome.
+# SPDX-License-Identifier: GPL-2.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: plasma_applet_io.github.bumprdlik.panelspace\n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: 2026-12-29 23:33+0100\n"
+"Language: eo\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: package/contents/config/config.qml
+msgctxt "@title"
+msgid "General"
+msgstr "Ĝenerala"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info the launch"
+msgid "failed"
+msgstr "malsukcesis"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info the launch"
+msgid "launched"
+msgstr "lanĉita"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info the planned time of the launch is over"
+msgid "due now"
+msgstr "atendata nun"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info time to the launch"
+msgid "in %1 d %2 h"
+msgstr "post %1 t %2 h"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info time to the launch"
+msgid "in %1 h %2 min"
+msgstr "post %1 h %2 min"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info time to the launch"
+msgid "in %1 min"
+msgstr "post %1 min"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info:tooltip %1 is a company or a channel, %2 a web site"
+msgid "Watch in the browser: %1, %2"
+msgstr "Spekti en la retumilo: %1, %2"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info rocket and planned time"
+msgid "%1 · %2"
+msgstr "%1 · %2"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info:placeholder"
+msgid "All rockets are turned off in the settings"
+msgstr "Ĉiuj raketoj estas malŝaltitaj en la agordoj"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info:placeholder"
+msgid "No launch is planned"
+msgstr "Neniu lanĉo estas planita"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info:placeholder"
+msgid "Waiting for the list of launches"
+msgstr "Atendante la liston de lanĉoj"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info"
+msgid "Launch Library 2, updated %1"
+msgstr "Launch Library 2, ĝisdatigita %1"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@info"
+msgid "On the desktop the rockets and the ISS fly over the wallpaper at the same time as in the panel, and a camera goes with the rocket. It goes on under windows, and takes almost no power while they cover the desktop."
+msgstr "Sur la labortablo la raketoj kaj la ISS flugas super la ekranfono samtempe kiel en la panelo, kaj kamerao akompanas la raketon. La flugo daŭras ankaŭ sub fenestroj kaj uzas preskaŭ neniom da energio, dum ili kovras la labortablon."
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@title:group"
+msgid "On the desktop:"
+msgstr "Sur la labortablo:"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Show the list of launches"
+msgstr "Montri la liston de lanĉoj"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@info"
+msgid "To get back to these settings, right-click the desktop and enter the edit mode; the widget shows up there."
+msgstr "Por reveni al ĉi tiuj agordoj, dekstre alklaku la labortablon kaj eniru la redaktan reĝimon; la fenestraĵo aperas tie."
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@title:group"
+msgid "Show:"
+msgstr "Montri:"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "ISS when it flies over you"
+msgstr "ISS, kiam ĝi flugas super vi"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Starship launches and landings"
+msgstr "Starship: lanĉoj kaj alteriĝoj"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Falcon 9 launches and landings"
+msgstr "Falcon 9: lanĉoj kaj alteriĝoj"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Except Starlink, which flies several times a week"
+msgstr "Krom Starlink, kiu flugas plurfoje semajne"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Falcon Heavy launches and landings"
+msgstr "Falcon Heavy: lanĉoj kaj alteriĝoj"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "New Glenn launches and landings"
+msgstr "New Glenn: lanĉoj kaj alteriĝoj"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "SLS launches"
+msgstr "SLS: lanĉoj"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Electron launches"
+msgstr "Electron: lanĉoj"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Rocket waiting on the pad, 15 minutes before the launch"
+msgstr "Raketo atendanta sur la lanĉejo, 15 minutojn antaŭ la lanĉo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@title:group"
+msgid "Streams in the list:"
+msgstr "Elsendoj en la listo:"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Prefer the official one, even if it is on X"
+msgstr "Preferi la oficialan, eĉ se ĝi estas ĉe X"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@label:listbox"
+msgid "Preview:"
+msgstr "Antaŭrigardo:"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "ISS"
+msgstr "ISS"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Starship launch"
+msgstr "Starship: lanĉo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Starship booster catch"
+msgstr "Starship: kapto de la unua ŝtupo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Starship ship catch"
+msgstr "Starship: kapto de la ŝipo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Starship booster splashdown"
+msgstr "Starship: surmariĝo de la unua ŝtupo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Starship ship splashdown"
+msgstr "Starship: surmariĝo de la ŝipo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Starship failed landing"
+msgstr "Starship: malsukcesa alteriĝo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Starship RUD on the pad"
+msgstr "Starship: eksplodo sur la lanĉejo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Starship RUD in flight"
+msgstr "Starship: eksplodo dumfluge"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Starship RUD after the separation"
+msgstr "Starship: eksplodo post la disiĝo de la ŝtupoj"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon 9 launch"
+msgstr "Falcon 9: lanĉo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon 9 landing at sea"
+msgstr "Falcon 9: alteriĝo sur maro"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon 9 landing on land"
+msgstr "Falcon 9: alteriĝo sur tero"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon 9 failed landing"
+msgstr "Falcon 9: malsukcesa alteriĝo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon 9 RUD on the pad"
+msgstr "Falcon 9: eksplodo sur la lanĉejo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon 9 RUD in flight"
+msgstr "Falcon 9: eksplodo dumfluge"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon 9 RUD after the separation"
+msgstr "Falcon 9: eksplodo post la disiĝo de la ŝtupoj"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon Heavy launch"
+msgstr "Falcon Heavy: lanĉo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon Heavy side boosters landing"
+msgstr "Falcon Heavy: alteriĝo de la flankaj akceliloj"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon Heavy RUD on the pad"
+msgstr "Falcon Heavy: eksplodo sur la lanĉejo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon Heavy RUD in flight"
+msgstr "Falcon Heavy: eksplodo dumfluge"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon Heavy RUD after the separation"
+msgstr "Falcon Heavy: eksplodo post la disiĝo de la ŝtupoj"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "New Glenn launch"
+msgstr "New Glenn: lanĉo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "New Glenn landing at sea"
+msgstr "New Glenn: alteriĝo sur maro"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "New Glenn failed landing"
+msgstr "New Glenn: malsukcesa alteriĝo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "New Glenn RUD on the pad"
+msgstr "New Glenn: eksplodo sur la lanĉejo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "New Glenn RUD in flight"
+msgstr "New Glenn: eksplodo dumfluge"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "New Glenn RUD after the separation"
+msgstr "New Glenn: eksplodo post la disiĝo de la ŝtupoj"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "SLS launch"
+msgstr "SLS: lanĉo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "SLS RUD on the pad, Orion escapes"
+msgstr "SLS: eksplodo sur la lanĉejo, Orion eskapas"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "SLS RUD in flight, Orion escapes"
+msgstr "SLS: eksplodo dumfluge, Orion eskapas"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "SLS RUD after the separation"
+msgstr "SLS: eksplodo post la disiĝo de la ŝtupoj"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Electron launch"
+msgstr "Electron: lanĉo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Electron caught and dropped, 2022"
+msgstr "Electron: kaptita kaj liberigita, 2022"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Electron caught by a helicopter"
+msgstr "Electron: kaptita per helikoptero"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Electron splashdown"
+msgstr "Electron: surmariĝo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Electron RUD on the pad"
+msgstr "Electron: eksplodo sur la lanĉejo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Electron RUD in flight"
+msgstr "Electron: eksplodo dumfluge"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Electron RUD after the separation"
+msgstr "Electron: eksplodo post la disiĝo de la ŝtupoj"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@action:button"
+msgid "Play"
+msgstr "Ludi"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@title:group"
+msgid "Location:"
+msgstr "Loko:"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "From the Weather Report widget"
+msgstr "El la fenestraĵo Weather Report (Vetera Raporto)"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@info latitude and longitude"
+msgid "Found: %1"
+msgstr "Trovita: %1"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@info"
+msgid "Not found in the panel or its system tray. Enter the location yourself."
+msgstr "Ne trovita en la panelo nek en ĝia sistempleto. Mem enigu la lokon."
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@info %1 latitude, %2 longitude"
+msgid "Understood as %1, %2. It stays on this computer."
+msgstr "Komprenita kiel %1, %2. Ĝi restas en ĉi tiu komputilo."
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@info"
+msgid "Paste latitude and longitude from a map. They stay on this computer."
+msgstr "Algluu latitudon kaj longitudon el mapo. Ili restas en ĉi tiu komputilo."
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@info"
+msgid "This is not latitude and longitude, try 51.4769N, 0.0005W"
+msgstr "Tio ne estas latitudo kaj longitudo, provu 51.4769N, 0.0005W"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@title:group"
+msgid "ISS:"
+msgstr "ISS:"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Only passes you can really see in the sky"
+msgstr "Nur preterflugoj vere videblaj en la ĉielo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@label:slider"
+msgid "At least above the horizon:"
+msgstr "Minimume super la horizonto:"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@label degrees"
+msgid "%1°"
+msgstr "%1°"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@label:slider"
+msgid "ISS size:"
+msgstr "Grando de la ISS:"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@label percentage"
+msgid "%1 %"
+msgstr "%1 %"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@label:slider"
+msgid "Rocket size:"
+msgstr "Grando de la raketo:"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Make room in the panel for the rocket"
+msgstr "Fari lokon en la panelo por la raketo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "In front of the icons"
+msgstr "Antaŭ la piktogramoj"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Hide the icon of this widget"
+msgstr "Kaŝi la piktogramon de ĉi tiu fenestraĵo"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@info"
+msgid "To get back to these settings, right-click the panel and enter the edit mode; the icon shows up there."
+msgstr "Por reveni al ĉi tiuj agordoj, dekstre alklaku la panelon kaj eniru la redaktan reĝimon; la piktogramo aperas tie."
+
+#: package/contents/ui/main.qml
+msgctxt "@info:tooltip day and time"
+msgid "%1 %2"
+msgstr "%1 %2"
+
+#: package/contents/ui/main.qml
+msgctxt "quarter of a year"
+msgid "Q%1 %2"
+msgstr "%1-a kvaronjaro de %2"
+
+#: package/contents/ui/main.qml
+msgctxt "half of a year"
+msgid "H%1 %2"
+msgstr "%1-a duonjaro de %2"
+
+#: package/contents/ui/main.qml
+msgid "%1 is on the pad, planned for %2"
+msgstr "%1 estas sur la lanĉejo, planita: %2"
+
+#: package/contents/ui/main.qml
+msgctxt "name of the flight: planned time"
+msgid "%1: %2"
+msgstr "%1: %2"
+
+#: package/contents/ui/main.qml
+msgid "Set your location in the settings to see the ISS"
+msgstr "Agordu vian lokon por vidi la ISS"
+
+#: package/contents/ui/main.qml
+msgid "Waiting for the orbit of the ISS"
+msgstr "Atendante la orbiton de la ISS"
+
+#: package/contents/ui/main.qml
+msgid "No ISS pass in the next day"
+msgstr "Neniu preterflugo de la ISS en la venonta tago"
+
+#: package/contents/ui/main.qml
+msgid "The ISS is above you now, until %1"
+msgstr "La ISS estas nun super vi, ĝis %1"
+
+#: package/contents/ui/main.qml
+msgid "Next ISS pass: %1, up to %2° high"
+msgstr "Sekva preterflugo de la ISS: %1, ĝis %2° alte"
+
+#: package/contents/ui/main.qml
+msgid "You can see it if the sky is clear"
+msgstr "Vi povas vidi ĝin, se la ĉielo estas sennuba"
+
+#: package/contents/ui/main.qml
+msgid "Next one you can see: %1, up to %2° high"
+msgstr "Sekva videbla: %1, ĝis %2° alte"
