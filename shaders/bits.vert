@@ -12,7 +12,7 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     float t;
-    float kind;   // 0 trail, 1 smoke of the pad, 2 dust of the landing, 4 cloud, 5 stars, 6 waves
+    float kind;   // 0 trail, 1 smoke of the pad, 2 dust of the landing, 4 cloud, 5 stars, 6 waves, 7 burning pieces
     float count;
     float wide;
     float tall;
@@ -21,6 +21,7 @@ layout(std140, binding = 0) uniform buf {
     vec2 camera;
     vec2 engine;
     vec4 place;   // depends on the kind, see Flight.qml
+    float until;  // trail: seconds after the liftoff when it ends; burning pieces: the ground
 };
 
 const float RAD = 0.01745329252;
@@ -55,7 +56,7 @@ void trail(float i, out vec2 at, out float r, out float lit, out float alpha) {
     at = vec2(place.x + from.x - sin(turn) * place.w + age * (5.0 * sin(from.y / 240.0) + 1.5 * u),
               ground - from.y - place.w + cos(turn) * place.w + 15.6);
     lit = exp(-max(age, 0.0) * 1.6);
-    alpha = age <= 0.0 || a > 17.0 ? 0.0 : (0.17 + 0.14 * lit) * 1.5 * exp(-age / 15.0) * min(1.0, age * 5.0) * (1.0 - 0.75 * ramp(1000.0, 2700.0, from.y)) * (1.0 + 1.1 * ramp(1.6, 2.2, place.z));
+    alpha = age <= 0.0 || a > min(17.0, until) ? 0.0 : (0.17 + 0.14 * lit) * 1.5 * exp(-age / 15.0) * min(1.0, age * 5.0) * (1.0 - 0.75 * ramp(1000.0, 2700.0, from.y)) * (1.0 + 1.1 * ramp(1.6, 2.2, place.z));
 }
 
 void main() {
@@ -105,6 +106,22 @@ void main() {
         r = mod(i, 6.0) < 0.5 ? 1.7 : 1.1;
         form = 1.0;
         alpha = (0.25 + 0.55 * fract(i * 0.43)) * ramp(900.0, 2600.0, camera.y) * (1.0 - ramp(0.32, 0.63, at.y / tall));
+    } else if (kind > 6.5) {
+        // place: where it blew up, the time, and the size. Each piece draws 12 puffs of smoke behind it.
+        float piece = floor(i / 12.0);
+        float back = i - 12.0 * piece;
+        u = fract(piece * 0.618034);
+        v = fract(piece * 0.754878);
+        float pull = 34.0 * place.w;
+        float rise = (18.0 + 62.0 * v) * place.w;
+        float down = (rise + sqrt(rise * rise + 2.0 * pull * max(0.0, until - place.y))) / pull;
+        float age = t - place.z - 0.045 * back;
+        float fly = clamp(age, 0.0, down);
+        at = place.xy + vec2((mod(piece, 2.0) < 0.5 ? -1.0 : 1.0) * (12.0 + 50.0 * u) * place.w * fly, 0.5 * pull * fly * fly - rise * fly);
+        r = place.w * (back < 0.5 ? 0.9 + 0.9 * v : 0.8 + 0.2 * back);
+        lit = 1.0 - 0.3 * back;
+        alpha = age <= 0.0 ? 0.0 : back < 0.5 ? 1.0 - clamp((age - down) / 1.2, 0.0, 1.0) : age < down ? 0.45 - 0.032 * back : 0.0;
+        alpha *= 1.0 - ramp(5.0, 7.0, age);
     } else {
         // place: where the sea begins
         inWorld = false;

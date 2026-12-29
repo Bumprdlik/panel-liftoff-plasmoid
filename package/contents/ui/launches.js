@@ -219,38 +219,6 @@ function news(flights, seen, since) {
     return events;
 }
 
-// The same for the desktop, where a whole flight plays at once. So it waits until the landings are known;
-// "Land" and "Ship" say where, "Lost" and "None" that nothing lands. The core of Falcon Heavy lands far from
-// its side boosters, so that is a second part after "+". Starship itself comes back an hour later, so that is
-// a flight of its own. What was lost on the way up is left to the panel.
-function deskNews(flights, seen, since) {
-    const events = [];
-    for (const flight of flights) {
-        const before = missed(flight, since) ? ALL : seen[flight.id] ?? "";
-        const { booster, sides, ship } = flight;
-        const starship = flight.kind === "starship";
-        const lost = lostInFlight(flight);
-        // The first stage may come back even when the upper one fails later
-        const back = booster.success || sides.success;
-        if (!flight.detailed || flight.lostOnPad || (lost && !back)) {
-            continue;
-        }
-        const add = clip => events.push({ clip: clip, name: flight.name });
-        // Down on the water on purpose is not on the ship either, only Starship and Electron are meant to do that
-        const swims = starship || flight.kind === "electron";
-        const place = part => (part.tower ? "Land" : "Ship") + (part.none ? "None" : part.heli ? part.heli : part.success && (part.tower || part.sea || swims) ? "" : "Lost");
-        const played = before.includes("L") && (booster.none || before.includes("B")) && (sides.none || before.includes("T"));
-        if (!played && !waiting(booster) && !waiting(sides)) {
-            add(flight.kind === "heavy" ? "deskHeavy" + place(sides) + (booster.none ? "" : "+deskCore" + place(booster))
-                : { falcon: "desk", glenn: "deskGlenn", sls: "deskSls", electron: "deskElectron", starship: "deskSuper" }[flight.kind] + place(booster));
-        }
-        if (starship && !lost && ship.success !== null && !before.includes("S")) {
-            add("deskStar" + place(ship));
-        }
-    }
-    return events;
-}
-
 function remember(flights, seen, now, since) {
     const result = {};
     for (const flight of flights) {

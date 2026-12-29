@@ -1,5 +1,6 @@
 /*
- * The whole flight of a Falcon 9, Falcon Heavy, New Glenn, SLS, Electron or Starship over the desktop, with a camera that follows what lands.
+ * A launch or a landing of a rocket over the desktop, with a camera that follows it. The same animations as
+ * in the panel (Rocket.qml) by the same names, only seen from the side and longer.
  * Everything is a function of the time t, so any moment can be drawn. The way is in course.js.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
@@ -11,9 +12,16 @@ import "course.js" as Course
 Item {
     id: all
 
-    // "falcon", "heavy", "core" = only the landing of the middle stage of Falcon Heavy, "glenn", "sls", "electron", "super" = Starship
-    // until its booster is back, "star" = the return of the ship itself
-    property string rocket: "falcon"
+    // The name of the animation, as in Rocket.qml
+    property string act: "falconLaunch"
+    // Only the end of it, when the launch has already been played
+    property bool late: false
+    // Only stands on the pad and waits
+    property bool standing: false
+    // What it means here, see course.js
+    readonly property var scene: Course.sceneOf(act)
+    // "falcon", "heavy", "glenn", "sls", "electron", "super" = Starship with its booster, "star" = the ship alone
+    readonly property string rocket: scene.rocket
     readonly property bool heavy: rocket === "heavy"
     readonly property bool booster: rocket === "super"
     readonly property bool ship: rocket === "star"
@@ -23,11 +31,11 @@ Item {
     readonly property bool sls: rocket === "sls"
     readonly property bool falcon: !big && !glenn && !electron && !sls
     // Where the first stage lands: at sea, or on land. Starship lands in the water or in the arms of the tower.
-    property bool toShip: false
-    // "down" = it lands, "lost" = the scene ends before the crash, "none" = it does not try to land. Electron comes down on
-    // a parachute: "down" = into the sea, "heli" = a helicopter takes it, "drop" = and has to let it go again
-    property string ending: "down"
-    readonly property bool parachute: electron && ending !== "lost" && ending !== "none"
+    readonly property bool toShip: scene.toShip
+    readonly property string ending: scene.ending
+    readonly property bool parachute: electron && !scene.up
+    readonly property bool splash: ending === "splash"
+    readonly property bool blown: !standing && t >= course.boom
     // Seconds from the start of the animation
     property real t: start
     property real size: 1
@@ -39,14 +47,15 @@ Item {
     readonly property real wide: width / unit
     readonly property real tall: height / unit
     readonly property var course: Course.plan(rocket, toShip, wide, tall - covered / unit, world.half, ending)
-    readonly property real start: rocket === "core" ? Course.PARTING + 9 : 0
-    readonly property real duration: parachute ? course.brake + 26 : ending === "down" ? course.touch + course.landing[course.landing.length - 1].late + 8
-        : ending === "lost" ? course.brake + 2.4 : course.partedAt + (heavy ? 7 : electron ? 13.5 : sls ? 14 : 9)
+    readonly property real start: late ? Math.max(0, course.boom - 7) : course.begin
+    readonly property real duration: course.boom < Course.NEVER ? course.boom + (ending === "rud" ? 13 : 10)
+        : parachute ? course.brake + 26 : scene.up ? course.partedAt + (sls ? 14 : 13.5)
+        : course.touch + course.landing[course.landing.length - 1].late + 8
 
     readonly property var camera: course.camera(t)
     readonly property real ground: tall - 46 - covered / unit
     // It appears on the wallpaper and fades away again
-    readonly property real shown: ramp(start, start + 1.6) * (1 - ramp(duration - 2, duration))
+    readonly property real shown: standing ? 1 : ramp(start, start + 1.6) * (1 - ramp(duration - 2, duration))
 
     clip: true
 
@@ -81,6 +90,7 @@ Item {
         // Not int, the shader would read its bits as a fraction
         property real count
         property vector4d place
+        property real until: 17
         readonly property real t: all.t
         readonly property real wide: all.wide
         readonly property real tall: all.tall
@@ -269,27 +279,33 @@ Item {
             readonly property real oneY: all.ground - stand * (1 - all.ramp(Course.LIFTOFF, 12)) - half - one.h - 1
             readonly property real twoY: all.ground - 1 - half - two.h
             // It gets smaller on its way to the orbit
-            readonly property real twoGrain: grain * (1 - 0.35 * Course.ramp(all.sls ? 7 : 2, all.sls ? 15 : 9, two.age))
+            readonly property real twoGrain: sizeOf(two.age)
+            function sizeOf(age) {
+                return grain * (1 - 0.35 * Course.ramp(all.sls ? 7 : 2, all.sls ? 15 : 9, age));
+            }
             readonly property real twoBurn: all.booster ? all.ramp(all.course.partedAt - 0.5, all.course.partedAt + 0.2) : all.sls ? all.ramp(all.course.partedAt + Course.COASTS, all.course.partedAt + Course.COASTS + 0.6) : all.ramp(all.course.partedAt + 1.1, all.course.partedAt + 1.7)
+
+            // The first stage is not there any more
+            readonly property bool gone: all.blown && all.ending !== "fail"
 
             // When Orion throws its escape tower away
             readonly property real bareAt: Course.PARTING + 3.2
 
             // The burns: up, back to the land, before the thick air, and the landing
-            readonly property real up: all.ship ? 0 : (all.sls ? 0.25 * all.ramp(3.6, 4.4) + 0.75 * all.ramp(4.85, 5.1) : all.ramp(3.6, 5)) * (1 - all.ramp(Course.CUTOFF - 0.15, Course.CUTOFF))
+            readonly property real up: all.ship || all.blown || all.ending === "rud" ? 0 : (all.sls ? 0.25 * all.ramp(3.6, 4.4) + 0.75 * all.ramp(4.85, 5.1) : all.ramp(3.6, 5)) * (1 - all.ramp(Course.CUTOFF - 0.15, Course.CUTOFF))
             readonly property real back: all.toShip ? 0 : all.ramp(all.course.turned, all.course.turned + 0.5) * (1 - all.ramp(all.course.turnedEnd - 0.2, all.course.turnedEnd))
             readonly property real slow: all.ramp(all.course.entry, all.course.entry + 0.3) * (1 - all.ramp(all.course.entry + 2.4, all.course.entry + 2.6))
-            // A lost one has no landing burn
+            // A lost one has no landing burn worth the name
             readonly property real land: landAt(all.t)
             function landAt(t) {
-                return all.ending !== "down" || all.electron ? 0 : Course.ramp(all.course.brake - 0.2, all.course.brake + 0.3, t) * (1 - Course.ramp(all.course.touch - 0.05, all.course.touch + 0.25, t));
+                return all.electron ? 0 : (all.ending === "lost" ? 0.45 : 1) * Course.ramp(all.course.brake - 0.2, all.course.brake + 0.3, t) * (1 - Course.ramp(all.course.touch - 0.05, all.course.touch + 0.25, t));
             }
             readonly property real burn: Math.max(up, 0.6 * back, 0.75 * slow, 0.72 * land)
             readonly property real engineX: one.x - Math.sin(one.turn * Course.RAD) * half
             readonly property real engineY: oneY + Math.cos(one.turn * Course.RAD) * half
 
             // Smoke along the way up; the wind pulls it apart
-            WorldBits { kind: 0; count: 302; place: Qt.vector4d(all.course.pad, 0, all.booster ? 1.5 : all.heavy || all.glenn ? 1 : all.electron ? -0.8 : all.sls ? 2.2 : 0, world.half); visible: !all.ship && all.t > Course.LIFTOFF }
+            WorldBits { kind: 0; count: 302; place: Qt.vector4d(all.course.pad, 0, all.booster ? 1.5 : all.heavy || all.glenn ? 1 : all.electron ? -0.8 : all.sls ? 2.2 : 0, world.half); until: all.ending === "break" ? all.course.boom - Course.LIFTOFF : 17; visible: all.scene.up && all.ending !== "rud" && all.t > Course.LIFTOFF }
 
             // Light over the ground
             Glow {
@@ -381,7 +397,7 @@ Item {
                     required property var modelData
                     // Landing zone
                     Rectangle {
-                        visible: !all.toShip && all.ending !== "none" && !all.big
+                        visible: !all.toShip && !all.big
                         x: place.modelData.zone - 95; y: all.ground + 3
                         width: 190; height: 13; radius: 7
                         color: "#4a4346"
@@ -394,7 +410,7 @@ Item {
                     // Drone ship
                     Item {
                         id: droneShip
-                        visible: all.toShip && !all.big && !all.electron && !all.sls
+                        visible: all.toShip && !all.big && !all.electron && !all.sls && !all.splash
                         // Jacklyn of Blue Origin is longer
                         readonly property real along: world.grain * (all.glenn ? 1.25 : 1)
                         x: place.modelData.zone - 52 * along; y: all.ground - all.course.deck - 1
@@ -512,7 +528,7 @@ Item {
             WorldBits {
                 kind: 1; count: all.booster || all.sls ? 130 : all.electron ? 56 : 90
                 place: Qt.vector4d(all.course.pad, world.up * Math.exp(-world.one.h / 130), 0, 0)
-                visible: !all.ship && all.t > 4 && all.t < 40
+                visible: all.scene.up && all.ending !== "rud" && all.t > 4 && all.t < 40
             }
             Repeater {
                 model: all.course.landing
@@ -524,7 +540,7 @@ Item {
                     opacity: all.big && !all.toShip ? 0.45 : 1
                     kind: 2; count: 50
                     place: Qt.vector4d(modelData.zone, world.landAt(all.t - modelData.late), touch, all.course.deck)
-                    visible: (all.ending === "down" || all.ending === "drop") && all.t > touch - 1.5
+                    visible: all.t > touch - 1.5
                 }
             }
 
@@ -532,12 +548,12 @@ Item {
             WorldBits {
                 kind: 2; count: 50
                 place: Qt.vector4d(all.course.zone + world.half, 0, all.course.touch + 4.1, 0)
-                visible: all.big && all.toShip && all.ending === "down" && all.t > all.course.touch + 2.6
+                visible: (all.splash || (all.big && all.toShip && all.ending === "down")) && all.t > all.course.touch + 2.6
             }
 
             // The upper stage
             Glow {
-                visible: world.parted
+                visible: world.parted && !all.blown
                 reach: 95
                 tint: all.glenn || all.sls ? "#90a8c8ff" : "#a0ffd0a0"
                 x: world.two.x + Math.sin(world.two.turn * Course.RAD) * world.joint * world.twoGrain - reach
@@ -545,7 +561,7 @@ Item {
                 opacity: 0.7 * world.twoBurn
             }
             Item {
-                visible: world.parted
+                visible: world.parted && !all.blown
                 x: world.two.x; y: world.twoY
                 rotation: world.two.turn
                 scale: world.twoGrain
@@ -604,10 +620,10 @@ Item {
 
             // The core of Falcon Heavy or SLS, with the upper stage on it until they part
             Stage {
-                visible: all.heavy || all.sls
+                visible: (all.heavy || all.sls) && !world.gone
                 hydrogen: all.sls
                 at: all.course.core(all.t)
-                push: all.ramp(3.6, 5) * (1 - all.ramp(all.course.partedAt - 0.55, all.course.partedAt - 0.4))
+                push: all.ending === "rud" ? 0 : all.ramp(3.6, 5) * (1 - all.ramp(all.course.partedAt - 0.55, all.course.partedAt - 0.4))
                 light: all.sls ? 0.6 - 0.3 * all.ramp(Course.CUTOFF, Course.PARTING + 1) : 0.6
                 Parts.FalconFirst { visible: all.heavy; x: -2.5; y: -28.25 }
                 Parts.FalconSecond { x: -2.5; y: -28.25 - 26.8; visible: all.heavy && !world.parted }
@@ -621,13 +637,13 @@ Item {
                 Stage {
                     id: stage
                     required property var modelData
-                    visible: !all.parachute || all.t < all.course.brake
+                    visible: !world.gone && (!all.parachute || all.t < all.course.brake)
                     readonly property int side: modelData.side
                     // The second booster is a little late
                     time: all.t - all.course.late(all.t, side)
                     at: all.course.first(all.t, side)
                     // The solid boosters burn out slowly
-                    push: all.sls ? all.ramp(4.85, 5.1) * (1 - 0.75 * all.ramp(Course.CUTOFF - 1, Course.CUTOFF)) * (1 - all.ramp(Course.PARTING - 0.3, Course.PARTING + 0.15)) : world.up
+                    push: all.sls && all.ending !== "rud" ? all.ramp(4.85, 5.1) * (1 - 0.75 * all.ramp(Course.CUTOFF - 1, Course.CUTOFF)) * (1 - all.ramp(Course.PARTING - 0.3, Course.PARTING + 0.15)) : world.up
                     solid: all.sls
                     twist: all.course.twist(all.t, side)
                     // Under the nose cone of a side booster
@@ -646,14 +662,57 @@ Item {
                         x: -2.5; y: 28.25 - height
                         side: stage.side !== 0
                         used: all.t > Course.PARTING + 2
-                        legs: all.ending === "down" ? stage.legs : 0
+                        legs: stage.legs
                     }
                     Parts.FalconSecond { x: -2.5; y: -28.25 - 26.8; visible: all.falcon && !all.heavy && !world.parted }
-                    Parts.GlennFirst { visible: all.glenn; x: -4.2; y: -34; legs: all.ending === "down" ? stage.legs : 0 }
+                    Parts.GlennFirst { visible: all.glenn; x: -4.2; y: -34; legs: stage.legs }
                     Parts.GlennSecond { visible: all.glenn && !world.parted; x: -4.2; y: -34 - 48.6 }
                     Parts.SlsBooster { visible: all.sls; x: -2.2; y: 45.35 - height }
                     Parts.ElectronFirst { visible: all.electron; x: -1.1; y: -7.2 }
                     Parts.ElectronSecond { visible: all.electron && !world.parted; x: -1.1; y: -14.2 }
+                }
+            }
+            // What is left when it blows up
+            Loader {
+                active: all.blown
+                sourceComponent: Item {
+                    id: fire
+                    readonly property bool upper: all.ending === "fail"
+                    readonly property var at: upper ? all.course.second(all.course.boom) : all.course.first(all.course.boom, 0)
+                    readonly property var drift: all.course.wreck(all.t)
+                    readonly property real grain: upper ? world.sizeOf(at.age) : world.grain
+                    // From the middle of the first stage to the engines
+                    readonly property real below: upper ? -world.joint * grain : world.half
+                    readonly property real standing: world.stand * (1 - Course.ramp(Course.LIFTOFF, 12, all.course.boom))
+                        + (all.ending !== "lost" || all.big ? 0 : (all.glenn ? 4.2 : 3.6) * world.grain)
+                    readonly property point base: Qt.point(at.x + drift.x - Math.sin(at.turn * Course.RAD) * below,
+                        all.ground - standing - world.half - 1 - at.h - drift.h + Math.cos(at.turn * Course.RAD) * below)
+                    readonly property bool air: upper || all.ending === "break"
+                    readonly property real floor: all.ground - (all.ending === "lost" ? all.course.deck : 0)
+                    // It lights up the ground and the clouds of dust
+                    Glow {
+                        reach: 700
+                        tint: "#d0ff9a50"
+                        x: fire.base.x - reach; y: fire.base.y - reach - 60
+                        opacity: 0.9 * Math.exp(-(all.t - all.course.boom) / 1.4)
+                        visible: opacity > 0.01
+                    }
+                    WorldBits {
+                        kind: 7; count: 18 * 12
+                        place: Qt.vector4d(fire.base.x + 30 * Math.sin(fire.at.turn * Course.RAD) * fire.grain, fire.base.y - 30 * Math.cos(fire.at.turn * Course.RAD) * (all.electron ? 0.3 : 1) * fire.grain,
+                            all.course.boom, all.electron ? 1.2 : 0.8 * fire.grain)
+                        until: fire.air ? 1e6 : fire.floor
+                    }
+                    Wreck {
+                        rocket: all.rocket
+                        what: fire.upper ? "upper" : all.ending === "lost" ? "first" : "all"
+                        air: fire.air
+                        age: all.t - all.course.boom
+                        grain: fire.grain
+                        base: fire.base
+                        turn: fire.at.turn
+                        floor: fire.floor
+                    }
                 }
             }
             // The arm in front of what it holds

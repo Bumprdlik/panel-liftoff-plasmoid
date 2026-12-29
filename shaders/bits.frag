@@ -18,6 +18,7 @@ layout(std140, binding = 0) uniform buf {
     vec2 camera;
     vec2 engine;
     vec4 place;
+    float until;
 };
 
 void main() {

@@ -36,15 +36,13 @@ KCM.SimpleKCM {
 
     // The whole flight over the wallpaper
     readonly property bool onDesktop: Plasmoid.formFactor === PlasmaCore.Types.Planar
-    // The ISS means nothing on the desktop without the list
-    readonly property bool listed: !onDesktop || showList.checked
 
     Kirigami.FormLayout {
         QtControls.Label {
             visible: onDesktop
             Layout.maximumWidth: Kirigami.Units.gridUnit * 18
             wrapMode: Text.WordWrap
-            text: i18nc("@info", "On the desktop the whole flight of a rocket plays over the wallpaper, about 12 minutes after the real launch, when the landing is known; one without a landing plays sooner. Starship itself comes back about an hour later. A flight goes on under windows, and takes no power while they cover the desktop. The ISS is only in the list.")
+            text: i18nc("@info", "On the desktop the rockets and the ISS fly over the wallpaper at the same time as in the panel, and a camera goes with the rocket. It goes on under windows, and takes almost no power while they cover the desktop.")
         }
         QtControls.CheckBox {
             id: showList
@@ -61,13 +59,11 @@ KCM.SimpleKCM {
         }
         QtControls.CheckBox {
             id: showIss
-            visible: listed
             Kirigami.FormData.label: i18nc("@title:group", "Show:")
             text: i18nc("@option:check", "ISS when it flies over you")
         }
         QtControls.CheckBox {
             id: showStarship
-            Kirigami.FormData.label: listed ? "" : showIss.Kirigami.FormData.label
             text: i18nc("@option:check", "Starship launches and landings")
         }
         QtControls.CheckBox {
@@ -98,7 +94,6 @@ KCM.SimpleKCM {
         }
         QtControls.CheckBox {
             id: showPad
-            visible: !onDesktop
             text: i18nc("@option:check", "Rocket waiting on the pad, 15 minutes before the launch")
         }
         RowLayout {
@@ -107,29 +102,7 @@ KCM.SimpleKCM {
                 id: previewed
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 14
                 textRole: "text"
-                model: onDesktop ? [
-                    { name: "deskLand", text: i18nc("@item:inlistbox", "Falcon 9, landing on land") },
-                    { name: "deskShip", text: i18nc("@item:inlistbox", "Falcon 9, landing at sea") },
-                    { name: "deskShipLost", text: i18nc("@item:inlistbox", "Falcon 9, failed landing") },
-                    { name: "deskShipNone", text: i18nc("@item:inlistbox", "Falcon 9 without a landing") },
-                    { name: "deskHeavyLand", text: i18nc("@item:inlistbox", "Falcon Heavy, side boosters landing") },
-                    { name: "deskHeavyLand+deskCoreShip", text: i18nc("@item:inlistbox", "Falcon Heavy, all three landing") },
-                    { name: "deskHeavyLandLost", text: i18nc("@item:inlistbox", "Falcon Heavy, failed landing") },
-                    { name: "deskHeavyShipNone", text: i18nc("@item:inlistbox", "Falcon Heavy without a landing") },
-                    { name: "deskGlennShip", text: i18nc("@item:inlistbox", "New Glenn, landing at sea") },
-                    { name: "deskGlennShipLost", text: i18nc("@item:inlistbox", "New Glenn, failed landing") },
-                    { name: "deskSlsShipNone", text: i18nc("@item:inlistbox", "SLS launch") },
-                    { name: "deskElectronShipNone", text: i18nc("@item:inlistbox", "Electron without a landing") },
-                    { name: "deskElectronShip", text: i18nc("@item:inlistbox", "Electron splashdown") },
-                    { name: "deskElectronShipHeli", text: i18nc("@item:inlistbox", "Electron caught by a helicopter") },
-                    { name: "deskElectronShipDrop", text: i18nc("@item:inlistbox", "Electron caught and dropped, 2022") },
-                    { name: "deskSuperLand", text: i18nc("@item:inlistbox", "Starship, booster catch") },
-                    { name: "deskSuperShip", text: i18nc("@item:inlistbox", "Starship, booster splashdown") },
-                    { name: "deskSuperLandLost", text: i18nc("@item:inlistbox", "Starship, booster lost") },
-                    { name: "deskStarLand", text: i18nc("@item:inlistbox", "Starship, ship catch") },
-                    { name: "deskStarShip", text: i18nc("@item:inlistbox", "Starship, ship splashdown") },
-                    { name: "deskStarShipLost", text: i18nc("@item:inlistbox", "Starship, ship lost") }
-                ] : [
+                model: [
                     { name: "iss", text: i18nc("@item:inlistbox", "ISS") },
                     { name: "starshipLaunch", text: i18nc("@item:inlistbox", "Starship launch") },
                     { name: "boosterCatch", text: i18nc("@item:inlistbox", "Starship booster catch") },
@@ -180,27 +153,26 @@ KCM.SimpleKCM {
 
         QtControls.CheckBox {
             id: placeFromWeather
-            visible: listed
             Kirigami.FormData.label: i18nc("@title:group", "Location:")
             text: i18nc("@option:check", "From the Weather Report widget")
         }
         QtControls.Label {
-            visible: listed && placeFromWeather.checked
+            visible: placeFromWeather.checked
             Layout.maximumWidth: Kirigami.Units.gridUnit * 18
             wrapMode: Text.WordWrap
             font: Kirigami.Theme.smallFont
             text: Plasmoid.configuration.weatherPlace !== ""
                 ? i18nc("@info latitude and longitude", "Found: %1", Plasmoid.configuration.weatherPlace)
-                : i18nc("@info", "Not found in this panel or its system tray. Enter the location yourself.")
+                : i18nc("@info", "Not found in the panel or its system tray. Enter the location yourself.")
         }
         QtControls.TextField {
             id: place
-            visible: listed && !placeFromWeather.checked
+            visible: !placeFromWeather.checked
             Layout.minimumWidth: Kirigami.Units.gridUnit * 14
             placeholderText: "51.4769N, 0.0005W"
         }
         QtControls.Label {
-            visible: listed && !placeFromWeather.checked
+            visible: !placeFromWeather.checked
             font: Kirigami.Theme.smallFont
             readonly property var found: Place.parse(place.text)
             readonly property string latitude: found ? Math.abs(found.latitude).toFixed(2) + "° " + (found.latitude < 0 ? "S" : "N") : ""
@@ -213,12 +185,10 @@ KCM.SimpleKCM {
 
         QtControls.CheckBox {
             id: onlyVisible
-            visible: listed
             Kirigami.FormData.label: i18nc("@title:group", "ISS:")
             text: i18nc("@option:check", "Only passes you can really see in the sky")
         }
         RowLayout {
-            visible: listed
             Kirigami.FormData.label: i18nc("@label:slider", "At least above the horizon:")
             QtControls.Slider {
                 id: minElevation
@@ -231,7 +201,6 @@ KCM.SimpleKCM {
             }
         }
         RowLayout {
-            visible: !onDesktop
             Kirigami.FormData.label: i18nc("@label:slider", "ISS size:")
             QtControls.Slider {
                 id: size

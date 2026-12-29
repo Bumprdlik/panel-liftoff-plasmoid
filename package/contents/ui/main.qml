@@ -44,7 +44,22 @@ PlasmoidItem {
         return known ? station.latitude.toFixed(2) + ", " + station.longitude.toFixed(2) : "";
     }
     // Keep the last known place, the weather may come late or not at all
-    onWeatherPlaceChanged: if (weatherPlace !== "") Plasmoid.configuration.weatherPlace = weatherPlace
+    onWeatherPlaceChanged: {
+        if (weatherPlace !== "") {
+            Plasmoid.configuration.weatherPlace = weatherPlace;
+            Shared.place.text = weatherPlace;
+        }
+    }
+    // The desktop has no weather widget next to it, so it asks the one that is in the panel
+    function sharePlace() {
+        if (!Plasmoid.configuration.placeFromWeather) {
+            if (place) {
+                Shared.place.text = Plasmoid.configuration.place;
+            }
+        } else if (weatherPlace === "" && Shared.place.text !== "" && Shared.place.text !== Plasmoid.configuration.weatherPlace) {
+            Plasmoid.configuration.weatherPlace = Shared.place.text;
+        }
+    }
 
     readonly property var place: Place.parse(Plasmoid.configuration.placeFromWeather
         ? Plasmoid.configuration.weatherPlace : Plasmoid.configuration.place)
@@ -204,11 +219,7 @@ PlasmoidItem {
         const now = Date.now();
         noticeBreak(now);
         const seen = JSON.parse(Plasmoid.configuration.seen);
-        if (onDesktop) {
-            queue = queue.concat(Launches.deskNews(answer.flights.filter(wanted), seen, since).map(e => e.clip));
-        } else {
-            queue = queue.concat(Launches.news(answer.flights.filter(wanted), seen, since).map(e => e.clip));
-        }
+        queue = queue.concat(Launches.news(answer.flights.filter(wanted), seen, since).map(e => e.clip));
         Plasmoid.configuration.seen = JSON.stringify(Launches.remember(answer.flights, seen, now, since));
         // First, so that the launch goes on from the pad
         play();
@@ -242,30 +253,26 @@ PlasmoidItem {
 
     // When the flight over the desktop started, or 0
     property double deskStart: 0
-    // "deskLand" or "deskShip", with "Lost" or "None" when the first stage does not land; "deskHeavyLand"
-    // is Falcon Heavy with its side boosters, "deskGlennShip" New Glenn, "deskSlsShipNone" SLS, "deskCoreShip" the landing of its core. "+" joins two of them.
-    // "deskSuperLand" is Starship until its booster is back, "deskStarLand" the return of the ship; "Ship" means
-    // in the sea for both. "deskElectronShip" comes down on a parachute, with "Heli" or "Drop" a helicopter takes it.
+    // The same animations as in the panel and at the same moment; only a launch takes longer, as the camera
+    // goes with the rocket
     function playOnDesktop() {
         if (queue.length === 0 || deskStart > 0 || deskItem === null) {
             return;
         }
-        const [clip, ...rest] = queue[0].split("+");
-        const [, rocket, place, ending] = /^desk(Heavy|Core|Glenn|Sls|Electron|Super|Star)?(Land|Ship)(Lost|None|Heli|Drop)?$/.exec(clip) ?? [];
-        queue = rest.concat(queue.slice(1));
-        if (place) {
-            // Without a landing it does not turn back either
-            desk.rocket = rocket ? rocket.toLowerCase() : "falcon";
-            desk.toShip = place === "Ship" || ending === "None";
-            desk.ending = ending ? ending.toLowerCase() : "down";
-            desk.progress = 0;
-            desk.active = true;
-            deskEnd.interval = (desk.item.duration - desk.item.start) * 1000;
-            deskEnd.start();
-            deskStart = Date.now();
-            tasks.update();
-            showDesk();
-        }
+        const [act, from] = queue[0].split("@");
+        const fromPad = desk.waiting && !from && /(Launch|Rud|Fail|Break)$/.test(act) && root.pad.kind === Launches.kindOf(act);
+        queue = queue.slice(1);
+        desk.act = act;
+        desk.late = from !== undefined;
+        desk.progress = 0;
+        desk.playing = true;
+        const length = (desk.item.duration - desk.item.start) * 1000;
+        deskEnd.interval = length;
+        // It has faded in on the pad already
+        deskStart = Date.now() - (fromPad ? 1600 : 0);
+        deskEnd.start();
+        tasks.update();
+        showDesk();
     }
 
     // The flight goes on by the clock. Under windows there is nothing of it, no picture and no animation,
@@ -278,11 +285,11 @@ PlasmoidItem {
         const gone = Math.max(0, Date.now() - deskStart);
         const left = deskEnd.interval - gone;
         if (tasks.covered || left <= 0) {
-            desk.active = false;
+            desk.playing = false;
             return;
         }
         desk.progress = gone / deskEnd.interval;
-        desk.active = true;
+        desk.playing = true;
         deskShow.from = desk.progress;
         deskShow.duration = left;
         deskShow.start();
@@ -291,17 +298,17 @@ PlasmoidItem {
     function endDesk() {
         deskShow.stop();
         deskEnd.stop();
-        desk.active = false;
+        desk.playing = false;
         deskStart = 0;
     }
 
     function startPreview(name) {
-        if (onDesktop) {
-            queue = [name];
+        if (name === "iss") {
+            preview.restart();
+        } else if (onDesktop) {
+            queue = [name].concat(queue);
             endDesk();
             play();
-        } else if (name === "iss") {
-            preview.restart();
         } else {
             queue = [name].concat(queue);
             show.stop();
@@ -368,7 +375,9 @@ PlasmoidItem {
     TaskManager.TasksModel {
         id: tasks
         property bool fullScreen: false
-        // Nothing of the desktop can be seen; known only while a flight goes on there
+        // Nothing of the desktop can be seen; known only while something flies there
+        readonly property bool watching: root.onDesktop && (root.deskStart > 0 || root.pass !== null)
+        onWatchingChanged: update()
         property bool covered: false
         filterByScreen: true
         screenGeometry: (root.panelItem?.plasmoid ?? Plasmoid.containment)?.screenGeometry ?? Qt.rect(0, 0, 0, 0)
@@ -381,7 +390,7 @@ PlasmoidItem {
             const windows = [];
             for (let row = 0; row < count && !full; ++row) {
                 full = data(makeModelIndex(row), TaskManager.AbstractTasksModel.IsFullScreen) === true;
-                if (root.deskStart > 0) {
+                if (watching) {
                     large = large || data(makeModelIndex(row), TaskManager.AbstractTasksModel.IsMaximized) === true;
                     windows.push(data(makeModelIndex(row), TaskManager.AbstractTasksModel.Geometry));
                 }
@@ -408,6 +417,15 @@ PlasmoidItem {
         Component.onCompleted: update()
         onFullScreenChanged: Qt.callLater(root.play)
         onCoveredChanged: root.showDesk()
+    }
+
+    // Changes of the settings and of the other widgets show up within a minute
+    Timer {
+        interval: 60000
+        repeat: true
+        running: root.showIss
+        triggeredOnStart: true
+        onTriggered: root.sharePlace()
     }
 
     function plan() {
@@ -446,10 +464,16 @@ PlasmoidItem {
     }
 
     Timer {
-        interval: root.pass ? 100 : 5000
+        interval: root.pass && !(root.onDesktop && tasks.covered) ? 100 : 5000
         repeat: true
         running: true
-        onTriggered: root.tick()
+        onTriggered: {
+            // Soon after another widget got an answer, so that both play at the same time
+            if (Shared.launches.answer) {
+                root.shareAnswers();
+            }
+            root.tick();
+        }
     }
 
     // CelesTrak asks for no more than one download in two hours; twice a day is plenty
@@ -686,25 +710,43 @@ PlasmoidItem {
     Loader {
         id: desk
         property real progress: 0
-        property string rocket: "falcon"
-        property bool toShip: false
-        property string ending: "down"
+        property bool playing: false
+        property string act: "falconLaunch"
+        property bool late: false
+        // The rocket waits on the pad between the animations
+        readonly property bool waiting: root.onDesktop && root.deskStart === 0 && root.pad !== null
         parent: root.deskItem ?? root
         anchors.fill: parent
         // Over the wallpaper, under everything else
         z: -1
-        active: false
+        active: playing || waiting
         sourceComponent: Flight {
-            rocket: desk.rocket
-            toShip: desk.toShip
-            ending: desk.ending
+            act: desk.playing ? desk.act : (root.pad?.kind ?? "falcon") + "Launch"
+            late: desk.playing && desk.late
+            standing: !desk.playing
             size: Plasmoid.configuration.starshipSize / 100
             // The desktop goes on under the panels
-            covered: {
-                const free = root.deskItem?.availableScreenRect;
-                return free && free.height > 0 ? Math.max(0, height - free.y - free.height) : 0;
-            }
-            t: start + desk.progress * (duration - start)
+            covered: root.deskCovered
+            t: standing ? 1.6 : start + desk.progress * (duration - start)
+        }
+    }
+
+    // What the panel covers at the bottom of the desktop
+    readonly property real deskCovered: {
+        const free = deskItem?.availableScreenRect;
+        return free && free.height > 0 ? Math.max(0, deskItem.height - free.y - free.height) : 0;
+    }
+    Loader {
+        parent: root.deskItem ?? root
+        anchors.fill: parent
+        z: -1
+        active: root.deskItem !== null && (preview.running || (root.pass !== null && !tasks.covered))
+        sourceComponent: DeskIss {
+            position: flight.position
+            maxElevation: flight.previewing ? 60 : root.pass?.maxElevation ?? 60
+            bright: flight.previewing || root.bright
+            size: Plasmoid.configuration.size / 100
+            covered: root.deskCovered
         }
     }
 
