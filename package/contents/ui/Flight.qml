@@ -110,17 +110,6 @@ Item {
         }
     }
 
-    // Cold gas near the top of a stage that turns it, on the side away from which the top goes
-    component Jet: ShaderEffect {
-        readonly property real t: all.t
-        property real twist: 0
-        property real power: Course.ramp(4, 30, twist)
-        visible: power > 0.02
-        width: 34
-        height: 22
-        fragmentShader: "../shaders/jet.frag.qsb"
-    }
-
     // A stage with its flame and the light around it; what it looks like goes inside
     component Stage: Item {
         id: body
@@ -155,8 +144,7 @@ Item {
             rotation: body.spot.turn
             scale: world.grain
             transformOrigin: Item.TopLeft
-            Jet { x: 2.2; y: body.jets - height / 2; twist: -body.twist }
-            Jet { x: -2.2; y: body.jets - height / 2; twist: body.twist; transform: Scale { xScale: -1 } }
+            Jets { y: body.jets; t: all.t; twist: body.twist }
             Plume {
                 id: flame
                 y: 28

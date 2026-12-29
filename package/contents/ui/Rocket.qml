@@ -85,6 +85,12 @@ Item {
         return x * x * (3 - 2 * x);
     }
 
+    // How hard something is turned by "angle" with ramp(a, b), in degrees per second squared
+    function twist(angle, a, b) {
+        const x = (t - a) / (b - a);
+        return x <= 0 || x >= 1 ? 0 : angle * 6 * (1 - 2 * x) / ((b - a) * (b - a));
+    }
+
     // Flight up: ignition at 4 s, liftoff at 5.5 s, stages part at 60 % of the height
     readonly property real partHeight: tall * 0.6
     readonly property real acceleration: 2 * partHeight / ((partAt - 5.5) * (partAt - 5.5))
@@ -173,8 +179,10 @@ Item {
         property alias flame: shipFlame.power
         // Glow of the heat shield in the thin air high above
         property real heat: 0
+        property alias twist: shipJets.twist
         width: 12
         height: 62
+        Jets { id: shipJets; x: 6; y: 9; half: 4; reach: 42; least: 14; t: scene.t }
         Flame { id: shipFlame; anchors.top: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter }
         Rectangle {
             x: -13; y: -4; width: 20; height: 70; radius: 10
@@ -219,8 +227,18 @@ Item {
         property bool used: false
         // A side booster of Falcon Heavy
         property bool side: false
+        property alias twist: firstJets.twist
         width: 12
         height: side ? 54 : scene.spec.first
+        Jets {
+            id: firstJets
+            x: 6
+            y: scene.starship ? 2.5 : scene.kind === "glenn" ? 10 : first.side ? 5 : 3.8
+            half: scene.starship ? 5.8 : scene.kind === "glenn" ? 4 : 2.2
+            reach: scene.starship ? 42 : 34
+            least: 14
+            t: scene.t
+        }
         Flame {
             visible: !scene.starship && power > 0
             anchors.top: parent.bottom
@@ -325,6 +343,7 @@ Item {
                 : side.solid ? 0.35 * (1 - scene.ramp(scene.sideAt, scene.sideAt + 0.8))
                 : 0.6 * scene.ramp(scene.sideAt + 1.6, scene.sideAt + 2) * (1 - scene.ramp(scene.sideAt + 3.2, scene.sideAt + 4))
         }
+        Jets { visible: !side.solid; x: 6; y: 5; t: scene.t; twist: scene.launching ? scene.twist(side.direction * 172, scene.sideAt + 0.5, scene.sideAt + 2.3) : 0 }
         Loader { x: 3.5; active: scene.kind === "heavy"; sourceComponent: Parts.FalconFirst { side: true } }
         Loader { x: 3.8; active: scene.kind === "sls"; sourceComponent: Parts.SlsBooster { } }
     }
@@ -379,8 +398,20 @@ Item {
         width: 12
         height: length
         transformOrigin: Item.Bottom
-        rotation: (scene.isShip ? 0 : (from * (scene.starship ? 20 : scene.kind === "glenn" ? 13 : 9) + 2 * Math.sin(time * 1.7)) * (1 - r(11.8, 13)))
-            - from * 5 * r(12.4, 13.1) * (1 - r(13.2, 14.4))
+        function leanAt(time) {
+            return (scene.isShip ? 0 : (from * (scene.starship ? 20 : scene.kind === "glenn" ? 13 : 9) + 2 * Math.sin(time * 1.7)) * (1 - scene.ramp(11.8, 13, time)))
+                - from * 5 * scene.ramp(12.4, 13.1, time) * (1 - scene.ramp(13.2, 14.4, time));
+        }
+        // The ship falls on its belly to brake in the air; the engines swing it upright at the last moment
+        function bellyAt(time) {
+            return (3 * Math.sin(time * 1.9) - 86) * (1 - (scene.lost ? 0.6 : 1) * scene.ramp(11.2, 12.7, time));
+        }
+        // On the ground there is nothing to turn any more
+        readonly property real twist: {
+            const at = scene.isShip ? bellyAt : leanAt;
+            return time > 14.6 ? 0 : (at(time + 0.1) - 2 * at(time) + at(time - 0.1)) / 0.01;
+        }
+        rotation: leanAt(time)
             - (scene.lost ? scene.toppled : scene.caught || scene.onLand || scene.onDrone ? 0 : 84 * r(16, 18.6))
         opacity: scene.lost ? 1 - scene.ramp(scene.boom, scene.boom + 0.25) : scene.caught || scene.onLand || scene.onDrone ? 1 : 1 - r(18.4, 20.4)
         // A lost one has no landing burn worth the name
@@ -391,6 +422,7 @@ Item {
                 used: true
                 side: scene.twins
                 legs: lander.r(12.9, 14.2)
+                twist: lander.twist
                 // Falcon and New Glenn also brake with the engines high above, before the thick air
                 flame: scene.starship ? lander.burn : lander.burn * 0.8 + 0.6 * lander.r(3.4, 3.8) * (1 - lander.r(5.2, 5.6))
             }
@@ -398,8 +430,8 @@ Item {
         Loader {
             active: scene.isShip
             sourceComponent: Ship {
-                // Falls on its belly to brake in the air; the engines swing it upright at the last moment
-                rotation: (3 * Math.sin(lander.time * 1.9) - 86) * (1 - (scene.lost ? 0.6 : 1) * lander.r(11.2, 12.7))
+                rotation: lander.bellyAt(lander.time)
+                twist: lander.twist
                 heat: 1 - lander.r(4.5, 7.5)
                 flame: lander.burn
             }
@@ -745,7 +777,9 @@ Item {
                     readonly property bool returns: scene.starship || scene.kind === "falcon"
                     x: 50
                     y: scene.tall - scene.climb - scene.spec.first + slowed
-                    rotation: (returns || scene.kind === "glenn" ? -175 : -65) * scene.ramp(scene.partAt + 0.6, scene.partAt + 2.8)
+                    readonly property bool steered: returns || scene.kind === "glenn"
+                    rotation: (steered ? -175 : -65) * scene.ramp(scene.partAt + 0.6, scene.partAt + 2.8)
+                    twist: steered && scene.launching ? scene.twist(-175, scene.partAt + 0.6, scene.partAt + 2.8) : 0
                     opacity: 1 - scene.ramp(scene.partAt + 3, scene.partAt + 5)
                     flame: !scene.launching ? 0 : scene.t < scene.partAt ? scene.ramp(4, 5.2) * (0.8 + 0.4 * scene.ramp(5.5, 9))
                         : returns ? 0.55 * scene.ramp(scene.partAt + 2, scene.partAt + 2.6) * (1 - scene.ramp(scene.partAt + 3.6, scene.partAt + 4.6)) : 0
