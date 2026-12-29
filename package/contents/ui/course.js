@@ -3,7 +3,7 @@
 
 // The whole flight of a Falcon 9 over the desktop, squeezed into about a minute. The database has no
 // telemetry, so the way is calculated: up with a gravity turn, then a free fall with the burns of the
-// first stage, back to the land or on to the drone ship. In units of the scene and seconds, h is up.
+// first stage, back to the land or on to the drone ship. The way up is also in shaders/bits.vert. In units of the scene and seconds, h is up.
 
 const LIFTOFF = 5;
 const CUTOFF = 22;
@@ -105,24 +105,12 @@ function plan(toShip, width, height) {
     }
     first.push({ x: zone, h: floor, turn: 0 });
 
-    // When the puffs of the trail are born: one for every 9 units of the way
-    const trail = [];
-    let way = 9;
-    for (let i = 1; i < CUTOFF / STEP; ++i) {
-        way += Math.hypot(first[i].x - first[i - 1].x, first[i].h - first[i - 1].h);
-        if (way >= 9 && first[i].h > 0) {
-            trail.push(i * STEP);
-            way = 0;
-        }
-    }
-
     const at = (list, t) => list[Math.max(0, Math.min(list.length - 1, Math.round(t / STEP)))];
     const middle = width / 2 - 30;
     return {
         pad: pad,
         zone: zone,
         deck: floor,
-        trail: trail,
         entry: entry,
         brake: brake,
         touch: brake + LANDING,

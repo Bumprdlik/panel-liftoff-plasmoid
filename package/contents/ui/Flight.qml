@@ -60,18 +60,32 @@ Item {
         }
     }
 
-    // A piece of smoke or cloud, lit = 1 in the light of the engines
-    component Puff: Item {
-        id: puff
-        property real r: 1
-        property real lit: 0
-        width: 2 * r
-        height: 2 * r
-        Image { anchors.fill: parent; source: "../images/puff-grey.png"; opacity: 1 - puff.lit; visible: opacity > 0.01 }
-        Image { anchors.fill: parent; source: "../images/puff-warm.png"; opacity: puff.lit; visible: opacity > 0.01 }
+    // Many small things at once. The graphics card moves them, see shaders/bits.vert.
+    component Bits: ShaderEffect {
+        property real kind
+        // Not int, the shader would read its bits as a fraction
+        property real count
+        property vector4d place
+        readonly property real t: all.t
+        readonly property real wide: all.wide
+        readonly property real tall: all.tall
+        readonly property real ground: all.ground
+        readonly property real burn: world.burn
+        readonly property point camera: Qt.point(all.camera.x, all.camera.y)
+        readonly property point engine: Qt.point(world.engineX, world.engineY)
+        width: all.wide
+        height: all.tall
+        mesh: GridMesh { resolution: Qt.size(2 * count - 1, 1) }
+        vertexShader: "../shaders/bits.vert.qsb"
+        fragmentShader: "../shaders/bits.frag.qsb"
+    }
+    // The same among the things that the camera leaves behind
+    component WorldBits: Bits {
+        x: all.camera.x
+        y: -all.camera.y
     }
 
-    // Narrow and bright in thick air, wide and pale high up
+    // A flame, hangs from its top; thin = how high it is
     component Plume: Item {
         id: plume
         property real power: 0
@@ -80,34 +94,14 @@ Item {
         // The ground stops it
         property real most: 1e6
         readonly property real flicker: 0.93 + 0.07 * Math.sin(all.t * 71) * Math.sin(all.t * 47)
-        readonly property real reach: Math.min(most, power * flicker * (44 + 26 * thin))
         visible: power > 0.01
-        Shape {
-            preferredRendererType: Shape.CurveRenderer
-            opacity: 0.75 - 0.35 * plume.thin
-            ShapePath {
-                strokeColor: "transparent"
-                fillGradient: LinearGradient {
-                    y1: 0; y2: Math.max(1, plume.reach)
-                    GradientStop { position: 0; color: "#ffe2b0" }
-                    GradientStop { position: 0.3; color: "#e0ff9a4a" }
-                    GradientStop { position: 1; color: "#00d06030" }
-                }
-                PathSvg {
-                    readonly property real w: plume.wide / 2
-                    readonly property real b: w * (1.1 + 3.4 * plume.thin)
-                    readonly property real l: plume.reach
-                    path: `M${-w} 0 C${-b} ${l * 0.25} ${-b} ${l * 0.6} ${-b * 0.35} ${l} H${b * 0.35} C${b} ${l * 0.6} ${b} ${l * 0.25} ${w} 0 Z`
-                }
-            }
-        }
-        Rectangle {
-            x: -plume.wide * 0.32
-            width: plume.wide * 0.64; height: plume.reach * 0.5; radius: width / 2
-            gradient: Gradient {
-                GradientStop { position: 0; color: "#ffffff" }
-                GradientStop { position: 1; color: "#00ffe8c8" }
-            }
+        ShaderEffect {
+            readonly property real thin: plume.thin
+            readonly property real wide: plume.wide / width
+            x: -width / 2
+            width: 26
+            height: Math.min(plume.most, plume.power * plume.flicker * (44 + 26 * plume.thin))
+            fragmentShader: "../shaders/plume.frag.qsb"
         }
     }
 
@@ -141,26 +135,16 @@ Item {
         }
     }
 
-    // A thin cloud. The nearer ones move faster.
-    component Bank: Repeater {
-        id: bank
+    component Cloud: Bits {
         property real across
         property real up
+        // The nearer ones move faster
         property real near: 1
         property real strength: 0.16
-        model: 12
-        Puff {
-            required property int index
-            readonly property real u: (index * 0.618 + bank.up * 0.0137) % 1
-            readonly property real v: (index * 0.754 + bank.up * 0.0071) % 1
-            r: 90 + 110 * v
-            transform: Scale { origin.y: r; yScale: 0.22 }
-            x: bank.across - all.camera.x * bank.near + 900 * (u - 0.5) + 3 * all.t - r
-            y: all.ground + (all.camera.y - bank.up) * bank.near + 46 * (v - 0.5) - r
-            lit: 0.6 * world.burn * Math.exp(-Math.hypot(x + r - world.engineX + all.camera.x, y + r - world.engineY - all.camera.y) / 210)
-            opacity: bank.strength
-            visible: y < all.tall && y > -2 * r && x > -2 * r && x < all.wide
-        }
+        kind: 4
+        count: 12
+        place: Qt.vector4d(across, up, near, strength)
+        visible: Math.abs(all.camera.y - up) * near < all.tall + 100
     }
 
     Item {
@@ -171,35 +155,20 @@ Item {
         transformOrigin: Item.TopLeft
         opacity: all.shown
 
-        // Stars come out above the clouds; far away, so they hardly move
-        Repeater {
-            model: 150
-            Rectangle {
-                required property int index
-                readonly property real far: 0.03 + 0.05 * ((index * 0.37) % 1)
-                readonly property real span: all.wide + 180
-                x: ((index * 0.618034 % 1 * span - all.camera.x * far) % span + span) % span - 90
-                y: (index * 0.754878 % 1 * (all.tall + 100) + all.camera.y * far) % (all.tall + 100) - 50
-                width: index % 6 ? 1.6 : 2.6
-                height: width
-                radius: width / 2
-                color: "white"
-                opacity: (0.25 + 0.55 * (index * 0.43 % 1)) * Course.ramp(900, 2600, all.camera.y) * (1 - Course.ramp(0.32, 0.63, y / all.tall))
-                visible: opacity > 0.01
-            }
-        }
+        // Stars come out above the clouds
+        Bits { kind: 5; count: 150; visible: all.camera.y > 900 }
 
-        Bank { across: all.course.pad - 300; up: 1500; near: 0.6; strength: 0.1 }
-        Bank { across: all.course.pad + 900; up: 2100; near: 0.6; strength: 0.1 }
-        Bank { across: all.course.pad + 450; up: 950 }
-        Bank { across: all.course.pad - 500; up: 1250 }
-        Bank { across: all.course.pad + 1100; up: 1700; strength: 0.12 }
+        Cloud { across: all.course.pad - 300; up: 1500; near: 0.6; strength: 0.1 }
+        Cloud { across: all.course.pad + 900; up: 2100; near: 0.6; strength: 0.1 }
+        Cloud { across: all.course.pad + 450; up: 950 }
+        Cloud { across: all.course.pad - 500; up: 1250 }
+        Cloud { across: all.course.pad + 1100; up: 1700; strength: 0.12 }
         // Over the sea far away
-        Bank { model: all.toShip ? 12 : 0; across: all.course.zone * 0.55 - 100; up: 2250; near: 0.55; strength: 0.1 }
-        Bank { model: all.toShip ? 12 : 0; across: all.course.zone - 1100; up: 2000; strength: 0.13 }
-        Bank { model: all.toShip ? 12 : 0; across: all.course.zone - 350; up: 1500 }
-        Bank { model: all.toShip ? 12 : 0; across: all.course.zone - 900; up: 1050 }
-        Bank { model: all.toShip ? 12 : 0; across: all.course.zone + 350; up: 900 }
+        Cloud { visible: all.toShip; across: all.course.zone * 0.55 - 100; up: 2250; near: 0.55; strength: 0.1 }
+        Cloud { visible: all.toShip; across: all.course.zone - 1100; up: 2000; strength: 0.13 }
+        Cloud { visible: all.toShip; across: all.course.zone - 350; up: 1500 }
+        Cloud { visible: all.toShip; across: all.course.zone - 900; up: 1050 }
+        Cloud { visible: all.toShip; across: all.course.zone + 350; up: 900 }
 
         // Everything that the camera leaves behind
         Item {
@@ -232,28 +201,8 @@ Item {
             readonly property real engineX: one.x - Math.sin(one.turn * Course.RAD) * half
             readonly property real engineY: oneY + Math.cos(one.turn * Course.RAD) * half
 
-            function seen(x, y, r) {
-                return x + r > all.camera.x && x - r < all.camera.x + all.wide && y + r > -all.camera.y && y - r < all.tall - all.camera.y;
-            }
-
             // Smoke along the way up; the wind pulls it apart
-            Repeater {
-                model: all.course.trail.length
-                Puff {
-                    required property int index
-                    readonly property real born: all.course.trail[index] + 0.03
-                    readonly property real age: all.t - born
-                    readonly property var from: all.course.first(born)
-                    readonly property real u: 2 * ((index * 0.7548776662) % 1) - 1
-                    readonly property real turn: from.turn * Course.RAD
-                    r: world.grain * (4 + 9 * (1 - Math.exp(-age / 3.5)) + 0.45 * age) * (1 + 0.2 * u)
-                    x: from.x - Math.sin(turn) * world.half + age * (5 * Math.sin(from.h / 240) + 1.5 * u) - r
-                    y: all.ground - world.half - from.h + Math.cos(turn) * world.half + 6 * world.grain - r
-                    lit: Math.exp(-age * 1.6)
-                    opacity: age <= 0 ? 0 : (0.17 + 0.14 * lit) * 1.5 * Math.exp(-age / 15) * Math.min(1, age * 5) * (1 - 0.75 * Course.ramp(1000, 2700, from.h))
-                    visible: age > 0 && opacity > 0.004 && world.seen(x + r, y + r, r)
-                }
-            }
+            WorldBits { kind: 0; count: 302; place: Qt.vector4d(all.course.pad, 0, 0, world.half); visible: all.t > Course.LIFTOFF }
 
             // Light over the ground
             Glow {
@@ -282,26 +231,12 @@ Item {
                         GradientStop { position: 1; color: "#120a12" }
                     }
                 }
-                Repeater {
-                    model: all.toShip ? 90 : 0
-                    Rectangle {
-                        required property int index
-                        readonly property real depth: (index * 0.381966) % 1
-                        readonly property real span: all.wide + 280
-                        readonly property real across: ((index * 0.618034 % 1 * span - all.camera.x) % span + span) % span - 100
-                        readonly property real lit: world.burn * Math.exp(-world.one.h / 200) * Math.exp(-Math.abs(all.camera.x + across - world.engineX) / 170)
-                        x: all.camera.x + across - sea.x + 5 * Math.sin(all.t * 0.7 + index)
-                        y: 3 + 38 * depth
-                        width: 14 + 30 * depth; height: 1 + depth; radius: 1
-                        color: Qt.rgba(0.78 + 0.22 * lit, 0.62 + 0.1 * lit, 0.68 - 0.25 * lit, 1)
-                        opacity: 0.16 + 0.1 * Math.sin(all.t * 1.3 + index * 2) + 0.6 * lit
-                    }
-                }
             }
+            WorldBits { kind: 6; count: 90; place: Qt.vector4d(sea.coast, 0, 0, 0); visible: sea.visible && all.camera.y < 60 }
             // The land, with a beach when there is the sea
             Shape {
                 y: all.ground
-                visible: world.seen(all.camera.x, all.ground, 1)
+                visible: all.camera.y < 200
                 preferredRendererType: Shape.CurveRenderer
                 id: coastline
                 readonly property real end: all.toShip ? sea.coast : all.course.pad + 4000
@@ -398,36 +333,16 @@ Item {
                 ShapePath { strokeColor: "transparent"; fillColor: "#75686b"; PathSvg { path: "M1 4 H3.6 V134 H1 Z M14 12 H16.6 V134 H14 Z" } }
             }
 
-            // Clouds from the pad
-            Repeater {
-                model: 90
-                Puff {
-                    required property int index
-                    readonly property real u: Math.abs(Math.sin(index * 12.9898) * 43758.5453 % 1)
-                    readonly property real v: (index * 0.618) % 1
-                    readonly property real age: all.t - 4 - 2.2 * u
-                    r: 18 + 66 * (1 - Math.exp(-Math.max(0, age) / 2.4)) * (0.6 + 0.6 * v)
-                    x: all.course.pad + (index % 2 ? 1 : -1) * (18 + 190 * v) * (1 - Math.exp(-age / 1.6)) + age * 3 - r
-                    y: all.ground - r * (1 + 0.5 * u) - age * 2.2 * u
-                    lit: 0.9 * world.up * Math.exp(-world.one.h / 130)
-                    opacity: 0.3 * Math.exp(-age / 5)
-                    visible: age > 0 && opacity > 0.004
-                }
+            // Smoke from the pad and dust of the landing
+            WorldBits {
+                kind: 1; count: 90
+                place: Qt.vector4d(all.course.pad, world.up * Math.exp(-world.one.h / 130), 0, 0)
+                visible: all.t > 4 && all.t < 40
             }
-            // Dust of the landing
-            Repeater {
-                model: all.ending === "down" ? 50 : 0
-                Puff {
-                    required property int index
-                    readonly property real v: (index * 0.618) % 1
-                    readonly property real age: all.t - all.course.touch + 1.3 - 0.9 * v
-                    r: 10 + 30 * (1 - Math.exp(-Math.max(0, age) / 1.5))
-                    x: all.course.zone + (index % 2 ? 1 : -1) * (12 + 130 * v) * (1 - Math.exp(-age / 1.1)) - r
-                    y: all.ground - all.course.deck - r * 1.05
-                    lit: 0.85 * world.land
-                    opacity: 0.3 * Math.exp(-age / 2.4)
-                    visible: age > 0 && opacity > 0.004
-                }
+            WorldBits {
+                kind: 2; count: 50
+                place: Qt.vector4d(all.course.zone, world.land, all.course.touch, all.course.deck)
+                visible: all.ending === "down" && all.t > all.course.touch - 1.5
             }
 
             // The upper stage
@@ -474,20 +389,11 @@ Item {
                 Parts.FalconFirst { x: -2.5; y: -28.25; used: all.t > Course.PARTING + 2; legs: all.ending === "down" ? world.legs : 0 }
                 Parts.FalconSecond { x: -2.5; y: -28.25 - 26.8; visible: !world.parted }
             }
-            // The cold gas from the top that turns it around, first to one side and then to the other
-            Repeater {
-                model: 16
-                Puff {
-                    required property int index
-                    readonly property int side: index < 8 ? 1 : -1
-                    readonly property real age: all.t - Course.PARTING - 0.9 - index % 8 * 0.07 - (index < 8 ? 0 : all.toShip ? 5 : 2)
-                    readonly property real turn: world.one.turn * Course.RAD
-                    r: 4 + 20 * Math.max(0, age)
-                    x: world.one.x + Math.sin(turn) * 62 - side * Math.cos(turn) * (8 + 60 * age) - r
-                    y: world.oneY - Math.cos(turn) * 62 - side * Math.sin(turn) * (8 + 60 * age) - r
-                    opacity: 0.28 * (1 - age / 1.1)
-                    visible: age > 0 && age < 1.1
-                }
+            // The cold gas that turns it around
+            WorldBits {
+                kind: 3; count: 16
+                place: Qt.vector4d(world.one.x, world.oneY, world.one.turn * Course.RAD, all.toShip ? 5 : 2)
+                visible: all.t > Course.PARTING && all.t < Course.PARTING + 9
             }
         }
     }
