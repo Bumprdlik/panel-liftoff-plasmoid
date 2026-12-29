@@ -438,7 +438,7 @@ msgstr "Hacer sitio en el panel para el cohete"
 #: package/contents/ui/configGeneral.qml
 msgctxt "@option:check"
 msgid "In front of the icons"
-msgstr "Delante de los iconos"
+msgstr "Dibujar sobre los iconos"
 
 #: package/contents/ui/configGeneral.qml
 msgctxt "@option:check"

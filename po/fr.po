@@ -438,7 +438,7 @@ msgstr "Faire de la place pour la fusée dans le panneau"
 #: package/contents/ui/configGeneral.qml
 msgctxt "@option:check"
 msgid "In front of the icons"
-msgstr "Devant les icônes"
+msgstr "Dessiner par-dessus les icônes"
 
 #: package/contents/ui/configGeneral.qml
 msgctxt "@option:check"

@@ -438,7 +438,7 @@ msgstr "Abrir espaço no painel para o foguete"
 #: package/contents/ui/configGeneral.qml
 msgctxt "@option:check"
 msgid "In front of the icons"
-msgstr "À frente dos ícones"
+msgstr "Desenhar sobre os ícones"
 
 #: package/contents/ui/configGeneral.qml
 msgctxt "@option:check"

@@ -438,7 +438,7 @@ msgstr "Fari lokon en la panelo por la raketo"
 #: package/contents/ui/configGeneral.qml
 msgctxt "@option:check"
 msgid "In front of the icons"
-msgstr "Antaŭ la piktogramoj"
+msgstr "Desegni super la piktogramoj"
 
 #: package/contents/ui/configGeneral.qml
 msgctxt "@option:check"

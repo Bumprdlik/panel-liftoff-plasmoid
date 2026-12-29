@@ -438,7 +438,7 @@ msgstr "Zrób na pasku miejsce dla rakiety"
 #: package/contents/ui/configGeneral.qml
 msgctxt "@option:check"
 msgid "In front of the icons"
-msgstr "Przed ikonami"
+msgstr "Rysuj ponad ikonami"
 
 #: package/contents/ui/configGeneral.qml
 msgctxt "@option:check"

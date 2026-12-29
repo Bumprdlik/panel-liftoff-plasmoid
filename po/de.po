@@ -438,7 +438,7 @@ msgstr "In der Kontrollleiste Platz für die Rakete schaffen"
 #: package/contents/ui/configGeneral.qml
 msgctxt "@option:check"
 msgid "In front of the icons"
-msgstr "Vor den Symbolen"
+msgstr "Über die Symbole zeichnen"
 
 #: package/contents/ui/configGeneral.qml
 msgctxt "@option:check"

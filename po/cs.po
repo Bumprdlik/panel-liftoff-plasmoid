@@ -183,12 +183,12 @@ msgstr "Starship: zachycení lodi"
 #: package/contents/ui/configGeneral.qml
 msgctxt "@item:inlistbox"
 msgid "Starship booster splashdown"
-msgstr "Starship: dosednutí prvního stupně na moře"
+msgstr "Starship: přistání prvního stupně do moře"
 
 #: package/contents/ui/configGeneral.qml
 msgctxt "@item:inlistbox"
 msgid "Starship ship splashdown"
-msgstr "Starship: dosednutí lodi na moře"
+msgstr "Starship: přistání lodi do moře"
 
 #: package/contents/ui/configGeneral.qml
 msgctxt "@item:inlistbox"
@@ -338,7 +338,7 @@ msgstr "Electron: zachycený vrtulníkem"
 #: package/contents/ui/configGeneral.qml
 msgctxt "@item:inlistbox"
 msgid "Electron splashdown"
-msgstr "Electron: dosednutí na moře"
+msgstr "Electron: přistání do moře"
 
 #: package/contents/ui/configGeneral.qml
 msgctxt "@item:inlistbox"
@@ -438,7 +438,7 @@ msgstr "Udělat raketě v panelu místo"
 #: package/contents/ui/configGeneral.qml
 msgctxt "@option:check"
 msgid "In front of the icons"
-msgstr "Před ikonami"
+msgstr "Kreslit přes ikony"
 
 #: package/contents/ui/configGeneral.qml
 msgctxt "@option:check"
