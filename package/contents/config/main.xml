@@ -21,9 +21,11 @@
     <entry name="size" type="Int"><default>100</default><min>50</min><max>200</max></entry>
     <entry name="starshipSize" type="Int"><default>100</default><min>50</min><max>170</max></entry>
     <entry name="hideIcon" type="Bool"><default>false</default></entry>
-    <!-- The list of launches on the desktop -->
     <!-- The stream of the company itself, even when it is only on X -->
     <entry name="officialStream" type="Bool"><default>false</default></entry>
+    <!-- Streams with Czech commentary by kosmonautix.cz, before all others -->
+    <entry name="kosmonautix" type="Bool"><default>false</default></entry>
+    <!-- The list of launches on the desktop -->
     <entry name="showList" type="Bool"><default>false</default></entry>
     <entry name="makeRoom" type="Bool"><default>false</default></entry>
     <entry name="inFront" type="Bool"><default>true</default></entry>
@@ -36,6 +38,9 @@
     <entry name="seen" type="String"><default>{}</default></entry>
     <entry name="flightsTime" type="String"><default>0</default></entry>
     <entry name="listTime" type="String"><default>0</default></entry>
+    <!-- The known streams of kosmonautix.cz with the time of the download -->
+    <entry name="videos" type="String"><default>[]</default></entry>
+    <entry name="videosTime" type="String"><default>0</default></entry>
     <!-- The settings window asks for a preview here: "name:time" -->
     <entry name="preview" type="String"><default></default></entry>
   </group>

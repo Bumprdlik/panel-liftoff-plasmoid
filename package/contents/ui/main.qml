@@ -10,6 +10,7 @@ import org.kde.taskmanager as TaskManager
 import "orbit.js" as Orbit
 import "place.js" as Place
 import "launches.js" as Launches
+import "kosmonautix.js" as Kosmonautix
 import "shared.js" as Shared
 
 PlasmoidItem {
@@ -178,6 +179,14 @@ PlasmoidItem {
     readonly property bool skipStarlink: Plasmoid.configuration.skipStarlink
     readonly property var flights: JSON.parse(Plasmoid.configuration.flights).filter(f => f.asked > 0 && wanted(f))
     onFlightsChanged: Qt.callLater(tick)
+    // The same for the list, with the Czech streams when they are turned on
+    readonly property var watchable: {
+        if (!Plasmoid.configuration.kosmonautix) {
+            return flights;
+        }
+        const videos = JSON.parse(Plasmoid.configuration.videos);
+        return flights.map(f => Object.assign({}, f, { kosmonautix: Kosmonautix.find(f, videos) }));
+    }
 
     function wanted(flight) {
         return shown[flight.kind ?? "starship"] && !(skipStarlink && Launches.starlink(flight));
@@ -516,6 +525,46 @@ PlasmoidItem {
         }
     }
 
+    // The streams of kosmonautix.cz, only when they are turned on
+    Timer {
+        interval: 60000
+        repeat: true
+        running: Plasmoid.configuration.kosmonautix && Object.values(root.shown).includes(true)
+        triggeredOnStart: true
+        onTriggered: {
+            const now = Date.now();
+            const shared = Shared.videos;
+            const own = Number(Plasmoid.configuration.videosTime);
+            if (shared.time > own) {
+                Plasmoid.configuration.videos = JSON.stringify(shared.list);
+                Plasmoid.configuration.videosTime = String(shared.time);
+                return;
+            }
+            if (now < shared.nextTry || now < Kosmonautix.nextQuestion(root.flights, own)) {
+                return;
+            }
+            shared.nextTry = now + 15 * 60000;
+            const request = new XMLHttpRequest();
+            request.onreadystatechange = () => {
+                if (request.readyState !== XMLHttpRequest.DONE) {
+                    return;
+                }
+                const feed = request.status === 200 ? Kosmonautix.parse(request.responseText) : null;
+                if (feed) {
+                    shared.list = Kosmonautix.merge(JSON.parse(Plasmoid.configuration.videos), feed);
+                    shared.time = Date.now();
+                    Plasmoid.configuration.videos = JSON.stringify(shared.list);
+                    Plasmoid.configuration.videosTime = String(shared.time);
+                } else {
+                    // No network yet, or YouTube does not want to answer
+                    shared.nextTry = Date.now() + (request.status === 0 ? 2 : 60) * 60000;
+                }
+            };
+            request.open("GET", Kosmonautix.FEED);
+            request.send();
+        }
+    }
+
     function when(ms) {
         const date = new Date(ms);
         const time = date.toLocaleTimeString(Qt.locale(), Locale.ShortFormat);
@@ -599,7 +648,7 @@ PlasmoidItem {
         }
     }
     fullRepresentation: Schedule {
-        flights: root.flights
+        flights: root.watchable
         officialStream: Plasmoid.configuration.officialStream
         onWatching: root.expanded = false
         updated: Number(Plasmoid.configuration.listTime)

@@ -156,6 +156,11 @@ msgid "Prefer the official one, even if it is on X"
 msgstr "优先使用官方直播，即使在 X 上"
 
 #: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Prefer Czech commentary by Kosmonautix, when there is one"
+msgstr "优先使用 Kosmonautix 的捷克语解说（如果有）"
+
+#: package/contents/ui/configGeneral.qml
 msgctxt "@label:listbox"
 msgid "Preview:"
 msgstr "预览："

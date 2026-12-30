@@ -156,6 +156,11 @@ msgid "Prefer the official one, even if it is on X"
 msgstr "Preferir la oficial, aunque sea en X"
 
 #: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Prefer Czech commentary by Kosmonautix, when there is one"
+msgstr "Preferir los comentarios en checo de Kosmonautix, si los hay"
+
+#: package/contents/ui/configGeneral.qml
 msgctxt "@label:listbox"
 msgid "Preview:"
 msgstr "Vista previa:"
