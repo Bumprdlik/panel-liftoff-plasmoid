@@ -10,7 +10,7 @@ import org.kde.taskmanager as TaskManager
 import "orbit.js" as Orbit
 import "place.js" as Place
 import "launches.js" as Launches
-import "kosmonautix.js" as Kosmonautix
+import "channels.js" as Channels
 import "shared.js" as Shared
 
 PlasmoidItem {
@@ -179,14 +179,16 @@ PlasmoidItem {
     readonly property bool skipStarlink: Plasmoid.configuration.skipStarlink
     readonly property var flights: JSON.parse(Plasmoid.configuration.flights).filter(f => f.asked > 0 && wanted(f))
     onFlightsChanged: Qt.callLater(tick)
-    // The same for the list, with the Czech streams when they are turned on
-    readonly property var watchable: {
-        if (!Plasmoid.configuration.kosmonautix) {
-            return flights;
-        }
-        const videos = JSON.parse(Plasmoid.configuration.videos);
-        return flights.map(f => Object.assign({}, f, { kosmonautix: Kosmonautix.find(f, videos) }));
+    // The channel with commentary in another language, or empty; then nothing is asked of YouTube
+    readonly property string channel: Channels.known(Plasmoid.configuration.streamSource) ? Plasmoid.configuration.streamSource : ""
+    // What is known about its streams: { source, time, list }
+    readonly property var videos: {
+        const saved = JSON.parse(Plasmoid.configuration.videos);
+        return saved.source === channel ? saved : { source: channel, time: 0, list: [] };
     }
+    // The flights for the list, with the streams of that channel
+    readonly property var watchable: channel === "" ? flights
+        : flights.map(f => Object.assign({}, f, { channel: Channels.find(f, videos.list, channel) }))
 
     function wanted(flight) {
         return shown[flight.kind ?? "starship"] && !(skipStarlink && Launches.starlink(flight));
@@ -525,44 +527,51 @@ PlasmoidItem {
         }
     }
 
-    // The streams of kosmonautix.cz, only when they are turned on
+    // The streams of the channel chosen in the settings
     Timer {
+        id: channelTimer
         interval: 60000
         repeat: true
-        running: Plasmoid.configuration.kosmonautix && Object.values(root.shown).includes(true)
+        running: root.channel !== "" && Object.values(root.shown).includes(true)
         triggeredOnStart: true
         onTriggered: {
             const now = Date.now();
-            const shared = Shared.videos;
-            const own = Number(Plasmoid.configuration.videosTime);
-            if (shared.time > own) {
-                Plasmoid.configuration.videos = JSON.stringify(shared.list);
-                Plasmoid.configuration.videosTime = String(shared.time);
+            const source = root.channel;
+            const shared = Shared.videos[source] ?? (Shared.videos[source] = { nextTry: 0, time: 0, list: [] });
+            const save = () => Plasmoid.configuration.videos = JSON.stringify({ source: source, time: shared.time, list: shared.list });
+            if (shared.time > root.videos.time) {
+                save();
                 return;
             }
-            if (now < shared.nextTry || now < Kosmonautix.nextQuestion(root.flights, own)) {
+            if (now < shared.nextTry || now < Channels.nextQuestion(root.watchable, root.videos.time, source)) {
                 return;
             }
-            shared.nextTry = now + 15 * 60000;
+            shared.nextTry = now + 10 * 60000;
+            const old = root.videos.list;
             const request = new XMLHttpRequest();
             request.onreadystatechange = () => {
                 if (request.readyState !== XMLHttpRequest.DONE) {
                     return;
                 }
-                const feed = request.status === 200 ? Kosmonautix.parse(request.responseText) : null;
+                const feed = request.status === 200 ? Channels.parse(request.responseText, source) : null;
                 if (feed) {
-                    shared.list = Kosmonautix.merge(JSON.parse(Plasmoid.configuration.videos), feed);
+                    shared.list = Channels.merge(old, feed, source);
                     shared.time = Date.now();
-                    Plasmoid.configuration.videos = JSON.stringify(shared.list);
-                    Plasmoid.configuration.videosTime = String(shared.time);
+                    // Another one may have been chosen in the meantime
+                    if (source === root.channel) {
+                        save();
+                    }
                 } else {
                     // No network yet, or YouTube does not want to answer
                     shared.nextTry = Date.now() + (request.status === 0 ? 2 : 60) * 60000;
                 }
             };
-            request.open("GET", Kosmonautix.FEED);
+            request.open("GET", Channels.feedUrl(source));
             request.send();
         }
+    }
+    onChannelChanged: if (channelTimer.running) {
+        channelTimer.restart()
     }
 
     function when(ms) {
@@ -649,7 +658,7 @@ PlasmoidItem {
     }
     fullRepresentation: Schedule {
         flights: root.watchable
-        officialStream: Plasmoid.configuration.officialStream
+        officialStream: Plasmoid.configuration.streamSource === "official"
         onWatching: root.expanded = false
         updated: Number(Plasmoid.configuration.listTime)
         anyRocket: Object.values(root.shown).includes(true)

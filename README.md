@@ -76,8 +76,9 @@ The widget has no account, key or tracking of its own. It connects to two free s
   usually about ten times a day. It allows 15 questions an hour from one address.
 - **[CelesTrak](https://celestrak.org)** for the orbit of the ISS, twice a day.
 
-Only when you turn on the Czech commentary by [Kosmonautix](https://kosmonautix.cz) in the settings,
-it also downloads the public list of videos of their YouTube channel, a few times a day.
+Only when you choose a YouTube channel as the source of the streams, such as Kosmonautix in Czech or
+Frontera Espacial in Spanish, it also downloads the public list of videos of that channel, a few times
+a day and before each launch.
 
 They see your IP address, as any website does. Your location is never sent; the passes of
 the ISS are computed on your computer. With the ISS and all rockets turned off the widget

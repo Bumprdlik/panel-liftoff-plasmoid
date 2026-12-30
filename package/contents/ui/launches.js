@@ -325,7 +325,7 @@ function upcoming(flights) {
 
 // What the list shows: a flight that can be watched stays there for a while after the launch
 function listed(flights, now) {
-    return flights.filter(f => !f.flown || ((f.streams || f.kosmonautix) && now - f.net < 45 * MINUTE)).sort((a, b) => a.net - b.net);
+    return flights.filter(f => !f.flown || ((f.streams || f.channel) && now - f.net < 45 * MINUTE)).sort((a, b) => a.net - b.net);
 }
 
 function next(flights) {

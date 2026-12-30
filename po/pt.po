@@ -146,19 +146,44 @@ msgid "Rocket waiting on the pad, 15 minutes before the launch"
 msgstr "Foguete à espera na plataforma, 15 minutos antes do lançamento"
 
 #: package/contents/ui/configGeneral.qml
-msgctxt "@title:group"
+msgctxt "@label:listbox"
 msgid "Streams in the list:"
 msgstr "Transmissões na lista:"
 
 #: package/contents/ui/configGeneral.qml
-msgctxt "@option:check"
-msgid "Prefer the official one, even if it is on X"
-msgstr "Preferir a oficial, mesmo que esteja no X"
+msgctxt "@item:inlistbox which stream of a launch"
+msgid "Automatic"
+msgstr "Automática"
 
 #: package/contents/ui/configGeneral.qml
-msgctxt "@option:check"
-msgid "Prefer Czech commentary by Kosmonautix, when there is one"
-msgstr "Preferir os comentários em checo do Kosmonautix, se existirem"
+msgctxt "@item:inlistbox which stream of a launch"
+msgid "Official, even if it is on X"
+msgstr "A oficial, mesmo que esteja no X"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox which stream of a launch"
+msgid "Kosmonautix (in Czech)"
+msgstr "Kosmonautix (em checo)"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox which stream of a launch"
+msgid "Senkrechtstarter (in German)"
+msgstr "Senkrechtstarter (em alemão)"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox which stream of a launch"
+msgid "Frontera Espacial (in Spanish)"
+msgstr "Frontera Espacial (em espanhol)"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox which stream of a launch"
+msgid "UFOTINIK (in French)"
+msgstr "UFOTINIK (em francês)"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox which stream of a launch"
+msgid "SpaceToday (in Portuguese)"
+msgstr "SpaceToday (em português)"
 
 #: package/contents/ui/configGeneral.qml
 msgctxt "@label:listbox"

@@ -31,8 +31,7 @@ KCM.SimpleKCM {
     property alias cfg_inFront: inFront.checked
     property alias cfg_hideIcon: hideIcon.checked
     property alias cfg_showList: showList.checked
-    property alias cfg_officialStream: officialStream.checked
-    property alias cfg_kosmonautix: kosmonautix.checked
+    property string cfg_streamSource
 
     // The system tray has its own settings for hiding icons and gives no room to its widgets
     readonly property bool inTray: (Plasmoid.containmentDisplayHints & PlasmaCore.Types.ContainmentDrawsPlasmoidHeading) !== 0
@@ -105,16 +104,23 @@ KCM.SimpleKCM {
             visible: onDesktop
             text: showPad.text
         }
-        QtControls.CheckBox {
-            id: officialStream
+        QtControls.ComboBox {
             visible: !onDesktop || showList.checked
-            Kirigami.FormData.label: i18nc("@title:group", "Streams in the list:")
-            text: i18nc("@option:check", "Prefer the official one, even if it is on X")
-        }
-        QtControls.CheckBox {
-            id: kosmonautix
-            visible: officialStream.visible
-            text: i18nc("@option:check", "Prefer Czech commentary by Kosmonautix, when there is one")
+            Kirigami.FormData.label: i18nc("@label:listbox", "Streams in the list:")
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 14
+            textRole: "text"
+            // When the chosen channel does not stream a launch, the list opens the automatic one
+            model: [
+                { name: "", text: i18nc("@item:inlistbox which stream of a launch", "Automatic") },
+                { name: "official", text: i18nc("@item:inlistbox which stream of a launch", "Official, even if it is on X") },
+                { name: "kosmonautix", text: i18nc("@item:inlistbox which stream of a launch", "Kosmonautix (in Czech)") },
+                { name: "senkrechtstarter", text: i18nc("@item:inlistbox which stream of a launch", "Senkrechtstarter (in German)") },
+                { name: "frontera", text: i18nc("@item:inlistbox which stream of a launch", "Frontera Espacial (in Spanish)") },
+                { name: "ufotinik", text: i18nc("@item:inlistbox which stream of a launch", "UFOTINIK (in French)") },
+                { name: "spacetoday", text: i18nc("@item:inlistbox which stream of a launch", "SpaceToday (in Portuguese)") }
+            ]
+            currentIndex: Math.max(0, model.findIndex(m => m.name === cfg_streamSource))
+            onActivated: index => cfg_streamSource = model[index].name
         }
         RowLayout {
             Kirigami.FormData.label: i18nc("@label:listbox", "Preview:")

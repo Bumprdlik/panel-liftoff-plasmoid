@@ -97,7 +97,7 @@ PlasmaExtras.Representation {
                 readonly property var parts: modelData.name.split(/: (.*)/)
                 width: ListView.view.width
                 // Where to watch it, known from about an hour before the launch
-                readonly property var stream: modelData.kosmonautix ?? modelData.streams?.[schedule.officialStream ? "official" : "open"] ?? null
+                readonly property var stream: modelData.channel ?? modelData.streams?.[schedule.officialStream ? "official" : "open"] ?? null
                 readonly property string watchText: stream ? i18nc("@info:tooltip %1 is a company or a channel, %2 a web site", "Watch in the browser: %1, %2", stream.by, stream.site) : ""
                 hoverEnabled: stream !== null
                 down: stream ? undefined : false

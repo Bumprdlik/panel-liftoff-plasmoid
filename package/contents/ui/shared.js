@@ -9,6 +9,7 @@ const jitter = Math.random();
 // The answer is { time, listTime, flights }
 const launches = { nextTry: 0, answer: null };
 const orbit = { nextTry: 0, time: 0, text: "" };
-const videos = { nextTry: 0, time: 0, list: [] };
+// { nextTry, time, list } of each channel that some widget wants
+const videos = {};
 // Latitude and longitude for the widgets that do not see the weather
 const place = { text: "" };
