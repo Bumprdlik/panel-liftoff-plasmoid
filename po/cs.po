@@ -456,6 +456,11 @@ msgid "%1 %2"
 msgstr "%1 %2"
 
 #: package/contents/ui/main.qml
+msgctxt "month and year"
+msgid "%1 %2"
+msgstr "%1 %2"
+
+#: package/contents/ui/main.qml
 msgctxt "quarter of a year"
 msgid "Q%1 %2"
 msgstr "%1. čtvrtletí %2"

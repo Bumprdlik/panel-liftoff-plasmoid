@@ -1,0 +1,508 @@
+# Simplified Chinese translation. Corrections from native speakers are welcome.
+# SPDX-License-Identifier: GPL-2.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: plasma_applet_io.github.bumprdlik.panelspace\n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: 2026-12-30 01:32+0100\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: package/contents/config/config.qml
+msgctxt "@title"
+msgid "General"
+msgstr "常规"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info the launch"
+msgid "failed"
+msgstr "失败"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info the launch"
+msgid "launched"
+msgstr "已发射"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info the planned time of the launch is over"
+msgid "due now"
+msgstr "已到发射时间"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info time to the launch"
+msgid "in %1 d %2 h"
+msgstr "%1 天 %2 小时后"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info time to the launch"
+msgid "in %1 h %2 min"
+msgstr "%1 小时 %2 分钟后"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info time to the launch"
+msgid "in %1 min"
+msgstr "%1 分钟后"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info:tooltip %1 is a company or a channel, %2 a web site"
+msgid "Watch in the browser: %1, %2"
+msgstr "在浏览器中观看：%1，%2"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info rocket and planned time"
+msgid "%1 · %2"
+msgstr "%1 · %2"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info:placeholder"
+msgid "All rockets are turned off in the settings"
+msgstr "所有火箭都已在设置中关闭"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info:placeholder"
+msgid "No launch is planned"
+msgstr "没有计划中的发射"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info:placeholder"
+msgid "Waiting for the list of launches"
+msgstr "正在等待发射列表"
+
+#: package/contents/ui/Schedule.qml
+msgctxt "@info"
+msgid "Launch Library 2, updated %1"
+msgstr "Launch Library 2，更新于 %1"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@info"
+msgid "On the desktop the rockets and the ISS fly over the wallpaper at the same time as in the panel, and a camera goes with the rocket. It goes on under windows, and takes almost no power while they cover the desktop."
+msgstr "在桌面上，火箭和国际空间站会与面板中同步飞过壁纸，镜头跟随火箭移动。被窗口遮住时飞行仍会继续，而且桌面被遮住期间几乎不耗电。"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@title:group"
+msgid "On the desktop:"
+msgstr "桌面上："
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Show the list of launches"
+msgstr "显示发射列表"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@info"
+msgid "To get back to these settings, right-click the desktop and enter the edit mode; the widget shows up there."
+msgstr "要返回这些设置，请右键点击桌面并进入编辑模式，小部件会在那里显示。"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@title:group"
+msgid "Show:"
+msgstr "显示："
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "ISS when it flies over you"
+msgstr "飞过您上空的国际空间站"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Starship launches and landings"
+msgstr "Starship 发射和着陆"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Falcon 9 launches and landings"
+msgstr "Falcon 9 发射和着陆"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Except Starlink, which flies several times a week"
+msgstr "不含每周发射数次的 Starlink"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Falcon Heavy launches and landings"
+msgstr "Falcon Heavy 发射和着陆"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "New Glenn launches and landings"
+msgstr "New Glenn 发射和着陆"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "SLS launches"
+msgstr "SLS 发射"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Electron launches"
+msgstr "Electron 发射"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Rocket waiting on the pad, 15 minutes before the launch"
+msgstr "发射前 15 分钟在发射台上等待的火箭"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@title:group"
+msgid "Streams in the list:"
+msgstr "列表中的直播："
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Prefer the official one, even if it is on X"
+msgstr "优先使用官方直播，即使在 X 上"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@label:listbox"
+msgid "Preview:"
+msgstr "预览："
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "ISS"
+msgstr "国际空间站"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Starship launch"
+msgstr "Starship：发射"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Starship booster catch"
+msgstr "Starship：捕获助推器"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Starship ship catch"
+msgstr "Starship：捕获飞船"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Starship booster splashdown"
+msgstr "Starship：助推器溅落"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Starship ship splashdown"
+msgstr "Starship：飞船溅落"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Starship failed landing"
+msgstr "Starship：着陆失败"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Starship RUD on the pad"
+msgstr "Starship：在发射台上爆炸"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Starship RUD in flight"
+msgstr "Starship：飞行中爆炸"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Starship RUD after the separation"
+msgstr "Starship：级间分离后爆炸"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon 9 launch"
+msgstr "Falcon 9：发射"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon 9 landing at sea"
+msgstr "Falcon 9：海上着陆"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon 9 landing on land"
+msgstr "Falcon 9：陆上着陆"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon 9 failed landing"
+msgstr "Falcon 9：着陆失败"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon 9 RUD on the pad"
+msgstr "Falcon 9：在发射台上爆炸"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon 9 RUD in flight"
+msgstr "Falcon 9：飞行中爆炸"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon 9 RUD after the separation"
+msgstr "Falcon 9：级间分离后爆炸"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon Heavy launch"
+msgstr "Falcon Heavy：发射"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon Heavy side boosters landing"
+msgstr "Falcon Heavy：侧助推器着陆"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon Heavy RUD on the pad"
+msgstr "Falcon Heavy：在发射台上爆炸"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon Heavy RUD in flight"
+msgstr "Falcon Heavy：飞行中爆炸"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Falcon Heavy RUD after the separation"
+msgstr "Falcon Heavy：级间分离后爆炸"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "New Glenn launch"
+msgstr "New Glenn：发射"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "New Glenn landing at sea"
+msgstr "New Glenn：海上着陆"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "New Glenn failed landing"
+msgstr "New Glenn：着陆失败"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "New Glenn RUD on the pad"
+msgstr "New Glenn：在发射台上爆炸"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "New Glenn RUD in flight"
+msgstr "New Glenn：飞行中爆炸"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "New Glenn RUD after the separation"
+msgstr "New Glenn：级间分离后爆炸"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "SLS launch"
+msgstr "SLS：发射"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "SLS RUD on the pad, Orion escapes"
+msgstr "SLS：在发射台上爆炸，猎户座飞船逃逸"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "SLS RUD in flight, Orion escapes"
+msgstr "SLS：飞行中爆炸，猎户座飞船逃逸"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "SLS RUD after the separation"
+msgstr "SLS：级间分离后爆炸"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Electron launch"
+msgstr "Electron：发射"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Electron caught and dropped, 2022"
+msgstr "Electron：接住后又松开，2022 年"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Electron caught by a helicopter"
+msgstr "Electron：被直升机接住"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Electron splashdown"
+msgstr "Electron：溅落"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Electron RUD on the pad"
+msgstr "Electron：在发射台上爆炸"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Electron RUD in flight"
+msgstr "Electron：飞行中爆炸"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox"
+msgid "Electron RUD after the separation"
+msgstr "Electron：级间分离后爆炸"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@action:button"
+msgid "Play"
+msgstr "播放"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@title:group"
+msgid "Location:"
+msgstr "位置："
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "From the Weather Report widget"
+msgstr "来自 Weather Report（天气预报）小部件"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@info latitude and longitude"
+msgid "Found: %1"
+msgstr "已找到：%1"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@info"
+msgid "Not found in the panel or its system tray. Enter the location yourself."
+msgstr "在面板及其系统托盘中没有找到。请自行输入位置。"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@info %1 latitude, %2 longitude"
+msgid "Understood as %1, %2. It stays on this computer."
+msgstr "已识别为 %1, %2。位置只保存在这台计算机上。"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@info"
+msgid "Paste latitude and longitude from a map. They stay on this computer."
+msgstr "请从地图中粘贴纬度和经度。它们只保存在这台计算机上。"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@info"
+msgid "This is not latitude and longitude, try 51.4769N, 0.0005W"
+msgstr "这不是纬度和经度，请参照 51.4769N, 0.0005W 的格式"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@title:group"
+msgid "ISS:"
+msgstr "国际空间站："
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Only passes you can really see in the sky"
+msgstr "仅限在空中真正可见的过境"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@label:slider"
+msgid "At least above the horizon:"
+msgstr "地平线以上至少："
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@label degrees"
+msgid "%1°"
+msgstr "%1°"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@label:slider"
+msgid "ISS size:"
+msgstr "国际空间站大小："
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@label percentage"
+msgid "%1 %"
+msgstr "%1%"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@label:slider"
+msgid "Rocket size:"
+msgstr "火箭大小："
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Make room in the panel for the rocket"
+msgstr "在面板中为火箭腾出空间"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "In front of the icons"
+msgstr "绘制在图标前面"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Hide the icon of this widget"
+msgstr "隐藏此小部件的图标"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@info"
+msgid "To get back to these settings, right-click the panel and enter the edit mode; the icon shows up there."
+msgstr "要返回这些设置，请右键点击面板并进入编辑模式，图标会在那里显示。"
+
+#: package/contents/ui/main.qml
+msgctxt "@info:tooltip day and time"
+msgid "%1 %2"
+msgstr "%1 %2"
+
+#: package/contents/ui/main.qml
+msgctxt "month and year"
+msgid "%1 %2"
+msgstr "%2年%1"
+
+#: package/contents/ui/main.qml
+msgctxt "quarter of a year"
+msgid "Q%1 %2"
+msgstr "%2年第%1季度"
+
+#: package/contents/ui/main.qml
+msgctxt "half of a year"
+msgid "H%1 %2"
+msgstr "%2年H%1"
+
+#: package/contents/ui/main.qml
+msgid "%1 is on the pad, planned for %2"
+msgstr "%1 已在发射台上，计划发射时间：%2"
+
+#: package/contents/ui/main.qml
+msgctxt "name of the flight: planned time"
+msgid "%1: %2"
+msgstr "%1：%2"
+
+#: package/contents/ui/main.qml
+msgid "Set your location in the settings to see the ISS"
+msgstr "请在设置中填写您的位置以显示国际空间站"
+
+#: package/contents/ui/main.qml
+msgid "Waiting for the orbit of the ISS"
+msgstr "正在等待国际空间站的轨道数据"
+
+#: package/contents/ui/main.qml
+msgid "No ISS pass in the next day"
+msgstr "未来一天内没有国际空间站过境"
+
+#: package/contents/ui/main.qml
+msgid "The ISS is above you now, until %1"
+msgstr "国际空间站正在您上空，直到 %1"
+
+#: package/contents/ui/main.qml
+msgid "Next ISS pass: %1, up to %2° high"
+msgstr "下次国际空间站过境：%1，最大仰角 %2°"
+
+#: package/contents/ui/main.qml
+msgid "You can see it if the sky is clear"
+msgstr "天气晴朗时可以看到"
+
+#: package/contents/ui/main.qml
+msgid "Next one you can see: %1, up to %2° high"
+msgstr "下次可见过境：%1，最大仰角 %2°"

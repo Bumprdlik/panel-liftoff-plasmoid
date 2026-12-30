@@ -530,11 +530,13 @@ PlasmoidItem {
         }
         // The rest is in universal time, so that "January 31" does not become February
         const date = new Date(flight.net + new Date(flight.net).getTimezoneOffset() * 60000);
+        // A number would be written as "2 027"
+        const year = String(date.getFullYear());
         const part = /^(Quarter|Year Half) (\d)/.exec(flight.precision);
         return ["Day", "Morning", "Afternoon"].includes(flight.precision) ? date.toLocaleDateString(Qt.locale(), Locale.LongFormat)
-            : ["Week", "Month"].includes(flight.precision) ? Qt.locale().standaloneMonthName(date.getMonth()) + " " + date.getFullYear()
-            : part?.[1] === "Quarter" ? i18nc("quarter of a year", "Q%1 %2", part[2], date.getFullYear())
-            : part ? i18nc("half of a year", "H%1 %2", part[2], date.getFullYear())
+            : ["Week", "Month"].includes(flight.precision) ? i18nc("month and year", "%1 %2", Qt.locale().standaloneMonthName(date.getMonth()), year)
+            : part?.[1] === "Quarter" ? i18nc("quarter of a year", "Q%1 %2", part[2], year)
+            : part ? i18nc("half of a year", "H%1 %2", part[2], year)
             : date.toLocaleDateString(Qt.locale(), "yyyy");
     }
 

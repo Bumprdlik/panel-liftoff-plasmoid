@@ -114,7 +114,7 @@ which needs `qsb` from Qt Shader Tools (`qt6-shadertools` on Arch).
 
 ## Translations
 
-English, Czech, Esperanto, French, German, Polish, Portuguese and Spanish. Except for English and Czech
+English, Chinese (simplified), Czech, Esperanto, French, German, Japanese, Polish, Portuguese and Spanish. Except for English and Czech
 no native speaker has checked them yet, so corrections are welcome: edit the file of your language in
 `po/`, run `./build-translations.sh` (it needs gettext) and open a pull request. The script also says
 how to start a new language.
