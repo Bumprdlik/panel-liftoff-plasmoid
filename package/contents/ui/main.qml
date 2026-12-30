@@ -212,8 +212,20 @@ PlasmoidItem {
         lastTick = now;
     }
 
+    // The versions up to 1.1.1 always showed the list on the desktop. Who has it there keeps it after the
+    // update, a new widget starts without it. Must come before anything is downloaded or taken over.
+    function keepList() {
+        if (!Plasmoid.configuration.canHideList) {
+            if (Plasmoid.configuration.flightsTime !== "0" || Plasmoid.configuration.orbitTime !== "0") {
+                Plasmoid.configuration.showList = true;
+            }
+            Plasmoid.configuration.canHideList = true;
+        }
+    }
+
     // Takes over what another widget has downloaded, or offers what this one remembers from the last time
     function shareAnswers() {
+        keepList();
         const own = Number(Plasmoid.configuration.flightsTime);
         const answer = Shared.launches.answer;
         if (answer && answer.time > own) {
@@ -494,6 +506,7 @@ PlasmoidItem {
         running: true
         triggeredOnStart: true
         onTriggered: {
+            root.keepList();
             const now = Date.now();
             const shared = Shared.orbit;
             if (root.showIss && shared.time > Number(Plasmoid.configuration.orbitTime)) {

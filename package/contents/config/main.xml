@@ -28,6 +28,8 @@
     <entry name="showList" type="Bool"><default>false</default></entry>
     <entry name="makeRoom" type="Bool"><default>false</default></entry>
     <entry name="inFront" type="Bool"><default>true</default></entry>
+    <!-- Not a setting: the widget has already run in a version that can hide that list -->
+    <entry name="canHideList" type="Bool"><default>false</default></entry>
     <!-- Not settings: the place found in the weather widget, and the last orbit with the time of its download -->
     <entry name="weatherPlace" type="String"><default></default></entry>
     <entry name="orbit" type="String"><default></default></entry>
