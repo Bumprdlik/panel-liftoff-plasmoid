@@ -16,7 +16,7 @@
         "Id": "io.github.bumprdlik.panelspace",
         "License": "GPL-2.0+",
         "Name": "Panel Liftoff",
-        "Version": "1.1.1"
+        "Version": "1.2"
     },
     "X-Plasma-NotificationArea": "true",
     "X-Plasma-NotificationAreaCategory": "ApplicationStatus",

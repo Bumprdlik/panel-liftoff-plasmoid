@@ -1,14 +1,16 @@
 # Panel Liftoff
 
-A KDE Plasma 6 widget that plays real rocket launches and landings in your panel, and lets
-the International Space Station fly through it when it is above you.
+A KDE Plasma 6 widget that plays real rocket launches and landings in your panel or over your
+desktop, and lets the International Space Station fly by when it is above you.
 
 ![Launches, landings, a catch by a helicopter and an explosion](images/launches.gif)
 
 - **Rockets**: Starship, Falcon 9, Falcon Heavy, New Glenn, SLS and Electron
 - **Landings**: on land, on a drone ship, in the arms of the tower, on a parachute, or not at all
 - **ISS**: crosses the panel for as long as it really crosses your sky
-- **List of the next launches**: click the icon, in the panel or in the system tray
+- **On the desktop**: whole flights over the wallpaper, with a camera that follows the rocket
+- **List of the next launches**: click the icon, in the panel or in the system tray, and click a
+  launch to watch it in the browser
 
 ![Each rocket in its own panel](images/hero.png)
 
@@ -30,16 +32,33 @@ a little thicker, and the camera moves closer for the parachute and the helicopt
 
 ![The rockets next to each other](images/sizes.png)
 
-A failed launch or landing plays too.
+A failed launch or landing plays too. If the computer was off or asleep, only what you can still
+catch is played, not the flights you missed.
 
 ![Explosions, the escape of the crew capsule and a dropped booster](images/failures.png)
+
+## On the desktop
+
+![A Falcon 9 and a Starship taking off, a booster caught by the tower and a landing on a drone ship](images/flight.png)
+
+Add the widget to the desktop and the same launches and landings, explosions and the ISS play over
+the wallpaper, under your icons and widgets, at the same moment as in the panel. A launch takes
+longer there, because the camera goes with the rocket.
+
+- The widget itself is hidden, only the flights are seen. To get to its settings, right-click the
+  desktop and enter the edit mode; it shows up there. You can turn on the list of launches in them.
+- If you had the list on the desktop before version 1.2, it stays there.
+- The rocket waits on the pad from 15 minutes before the launch; this can be turned off.
+- The flight goes on under windows. While they cover the desktop, nothing is drawn.
+- The widget on the desktop has its own settings, but it shares the downloads with the one in the panel.
 
 ## Settings
 
 ![Settings](images/settings.png)
 
 - which rockets to show; Starlink flights of Falcon 9 are left out by default
-- the rocket waiting on its pad from 15 minutes before the launch, off by default
+- the rocket waiting on its pad from 15 minutes before the launch, off by default in the panel
+- which stream a click on a launch opens
 - a preview of every animation
 - the place for which the ISS passes are calculated; the rockets do not need it. By default it is the weather station set in Plasma's Weather Report widget, not your own location; that widget has to be in the same panel or its system tray. You can turn this off and type in latitude and longitude instead. With no place set, only the ISS does not fly
 - all ISS passes, or only those that you can see in the sky
@@ -48,7 +67,7 @@ A failed launch or landing plays too.
 - in front of the icons or behind them
 - hide the widget's own icon; it shows up again in the panel's edit mode
 
-Rockets wait while a fullscreen window covers the monitor with the panel.
+In the panel, rockets wait while a fullscreen window covers its monitor.
 
 ## In the system tray
 
@@ -68,6 +87,16 @@ It shows the launches of this and the next month and the next one of each rocket
 precisely as their time is known. It uses what the widget downloads for the animations anyway, so it
 adds no connections.
 
+A launch with a play icon can be watched: click it and the stream opens in your browser. The icon
+shows up about an hour before the launch. In the settings you can choose which stream it is:
+
+- **Automatic**: the best one that needs no account
+- **Official**: the one of the company itself, even if it is only on X
+- a YouTube channel with commentary in another language: **Kosmonautix** (Czech),
+  **Senkrechtstarter** (German, mostly Starship), **Frontera Espacial** (Spanish), **UFOTINIK**
+  (French) or **SpaceToday** (Portuguese). When the channel does not stream the launch, or the widget
+  is not sure, the automatic one opens. These channels have nothing to do with this widget.
+
 ## Internet and privacy
 
 The widget has no account, key or tracking of its own. It connects to two free services:
@@ -84,7 +113,7 @@ They see your IP address, as any website does. Your location is never sent; the 
 the ISS are computed on your computer. With the ISS and all rockets turned off the widget
 does not connect anywhere.
 
-Thanks to both for keeping the data open.
+Thanks to all of them for keeping the data open.
 
 ## Install
 
@@ -105,16 +134,17 @@ Until then Plasma keeps running the old version.
 
 ## Good to know
 
-- Tested on Plasma 6.8.
+- Tested on Plasma 6.8 with an NVIDIA graphics card. If something looks wrong on yours, please
+  [open an issue](https://github.com/Bumprdlik/panel-liftoff-plasmoid/issues).
 - Panels thinner than about 40 px work, but Electron is only a few pixels long there.
-- Plasma has no official way to draw over a whole panel. The widget finds the panel among
+- Plasma has no official way to draw over a whole panel or desktop. The widget finds them among
   its parent items, so a future Plasma version may break it.
 - The times and results are only as good as the database.
 
-## Changing the shader
+## Changing the shaders
 
-The explosions are drawn by `shaders/blast.frag`. After editing it run `./build-shaders.sh`,
-which needs `qsb` from Qt Shader Tools (`qt6-shadertools` on Arch).
+The explosions, smoke, flames, clouds and waves are drawn by the shaders in `shaders/`. After editing
+them run `./build-shaders.sh`, which needs `qsb` from Qt Shader Tools (`qt6-shadertools` on Arch).
 
 ## Translations
 
