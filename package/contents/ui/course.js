@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 .pragma library
+.import "rockets.js" as Rockets
 
-// The whole flight of a Falcon 9, Falcon Heavy, New Glenn, SLS, Electron or Starship over the desktop, squeezed into about a minute; what flies up and what lands
+// The whole flight of a Falcon 9, Falcon Heavy, New Glenn, SLS, Electron, Starship or a rocket of rockets.js over the desktop, squeezed into about a minute; what flies up and what lands
 // play separately, each when it really happens. The database has no telemetry, so the way is calculated: up with a gravity turn, then a free fall with the burns of the
 // first stage, back to the land or on to the drone ship. The way up is also in shaders/bits.vert. In units of the scene and seconds, h is up.
 
@@ -62,13 +63,15 @@ function carried(from, a, ending) {
     return ending === "drop" ? height * (1 - ramp(DROPPED, DROPPED + 2.7, a)) : height;
 }
 
+const ACT = new RegExp("^(starship|booster|ship|falcon|heavy|glenn|sls|electron|" + Rockets.NAMES.join("|") + ")(\\w+)$");
+
 // What an animation of the panel means here. "ending" is
 //   "launch" = up and away, "rud" = lost on the pad, "break" = on the way up, "fail" = the upper stage after
 //   the separation, "down" = it lands (Electron: on a parachute into the sea), "splash" = Falcon and New Glenn
 //   in the water without a ship, "lost" = blows up where it lands, "heli" = a helicopter takes Electron,
 //   "drop" = and has to let it go again.
 function sceneOf(act) {
-    const [, name, what] = /^(starship|booster|ship|falcon|heavy|glenn|sls|electron)(\w+)$/.exec(act) ?? ["", "falcon", "Launch"];
+    const [, name, what] = ACT.exec(act) ?? ["", "falcon", "Launch"];
     const up = ["Launch", "Rud", "Break", "Fail"].includes(what);
     const rocket = { starship: "super", booster: "super", ship: "star" }[name] ?? name;
     return {
@@ -151,11 +154,15 @@ function plan(rocket, toShip, width, height, half, ending) {
     const heavy = rocket === "heavy";
     const big = rocket === "super";
     const small = rocket === "electron";
-    const solid = rocket === "sls";
+    const sls = rocket === "sls";
+    // Those of rockets.js never come back
+    const look = Rockets.look(rocket);
+    // Side boosters that only fall
+    const solid = sls || !!look?.sides;
     // With side boosters, so there is a core that goes on without them
     const sided = heavy || solid;
-    const alone = solid ? ALONE_SLS : ALONE;
-    const besides = solid ? 7.3 * half / HALF_SLS : BESIDE;
+    const alone = sls ? ALONE_SLS : ALONE;
+    const besides = sls ? 7.3 * half / HALF_SLS : solid ? look.sides.beside * 2 * half / look.first : BESIDE;
     const up = ["launch", "rud", "break", "fail"].includes(ending);
     const splash = ending === "splash";
     const grain = half / HALF_ELECTRON;
@@ -203,7 +210,7 @@ function plan(rocket, toShip, width, height, half, ending) {
     // The upper stage goes on, flatter and faster
     for (let a = 0; a < 16; a += STEP) {
         // Starship has its engines running before they part
-        if (a > (big ? 0 : solid ? COASTS : 1.1)) {
+        if (a > (big ? 0 : sls ? COASTS : 1.1)) {
             uv += 60 * STEP;
         }
         const ut = ut0 + (sided ? 12 : 24) * ramp(1, 8, a);
@@ -222,7 +229,7 @@ function plan(rocket, toShip, width, height, half, ending) {
     while (vy >= 0 || falling()) {
         const t = PARTING + fall.length * STEP;
         // Super Heavy is strong enough without the entry burn
-        if (!entry && !big && !small && !solid && vy < 0 && h < 2300) {
+        if (!entry && !big && !small && !solid && !look && vy < 0 && h < 2300) {
             entry = t;
         }
         vy += (entry && t < entry + 2.6 ? 52 : -GRAVITY * (1 - ramp(2600, 900, h) * (vy / 215) ** 2)) * STEP;
@@ -249,6 +256,8 @@ function plan(rocket, toShip, width, height, half, ending) {
             angle = (turn + (-72 - turn) * ramp(1.2, 8, a)) * (1 - k) + lean * k;
             if (solid) {
                 angle = turn;
+            } else if (look) {
+                angle = turn + 5 * a;
             } else if (small) {
                 // Nobody turns the one that is not coming back
                 const last = ramp(brake - PARTING - 5, brake - PARTING - 0.5, a);
@@ -314,7 +323,7 @@ function plan(rocket, toShip, width, height, half, ending) {
         return {
             x: p.x + off * Math.cos(tilt) * (1 - k) + side * spread * k,
             h: p.h - off * Math.sin(tilt) * (1 - k),
-            // Those of SLS only fall and tumble
+            // Those that do not come back only fall and tumble
             turn: p.turn + side * (solid ? 9 * a + 4 * a * a : 7 * ramp(0, 1.2, a) * (1 - ramp(1.6, 4, a)))
         };
     };
@@ -326,7 +335,7 @@ function plan(rocket, toShip, width, height, half, ending) {
     };
     const flown = t => up && t >= partedAt ? leaving(t - partedAt) : up && sided && t >= PARTING ? at(core, t - PARTING)
         : at(first, t - late(t, 1) * (heavy ? 0.5 : 0));
-    const boom = ending === "rud" ? 4 : ending === "break" ? 14.5 : ending === "fail" ? partedAt + (solid ? COASTS + 1.4 : 4)
+    const boom = ending === "rud" ? 4 : ending === "break" ? 14.5 : ending === "fail" ? partedAt + (sls ? COASTS + 1.4 : 4)
         : ending === "lost" ? brake + LANDING + (big ? -0.05 : falls - 0.05) : NEVER;
     // What is left of the speed carries the cloud on for a while; the way from where it blew up
     const wreck = t => {
@@ -367,7 +376,7 @@ function plan(rocket, toShip, width, height, half, ending) {
         late: late,
         first: beside,
         // How hard a stage is being turned, in degrees per second squared; clockwise is above 0
-        twist: (t, side) => t < PARTING || solid || (small && up) ? 0
+        twist: (t, side) => t < PARTING || solid || look || (small && up) ? 0
             : (beside(t + 0.2, side).turn - 2 * beside(t, side).turn + beside(Math.max(PARTING, t - 0.2), side).turn) / 0.04,
         core: t => t < PARTING ? at(first, t) : at(core, t - PARTING),
         watched: watched,

@@ -174,7 +174,11 @@ PlasmoidItem {
         heavy: Plasmoid.configuration.showHeavy,
         glenn: Plasmoid.configuration.showGlenn,
         sls: Plasmoid.configuration.showSls,
-        electron: Plasmoid.configuration.showElectron
+        electron: Plasmoid.configuration.showElectron,
+        march: Plasmoid.configuration.showMarch,
+        ariane: Plasmoid.configuration.showAriane,
+        h3: Plasmoid.configuration.showH3,
+        lvm: Plasmoid.configuration.showLvm
     })
     readonly property bool skipStarlink: Plasmoid.configuration.skipStarlink
     readonly property var flights: JSON.parse(Plasmoid.configuration.flights).filter(f => f.asked > 0 && wanted(f))
@@ -191,7 +195,7 @@ PlasmoidItem {
         : flights.map(f => Object.assign({}, f, { channel: Channels.find(f, videos.list, channel) }))
 
     function wanted(flight) {
-        return shown[flight.kind ?? "starship"] && !(skipStarlink && Launches.starlink(flight));
+        return shown[Launches.groupOf(flight.kind ?? "starship")] && !(skipStarlink && Launches.starlink(flight));
     }
     readonly property bool showPad: onDesktop ? Plasmoid.configuration.showPadOnDesktop : Plasmoid.configuration.showPad
     onShowPadChanged: tick()

@@ -5,11 +5,12 @@
  */
 import QtQuick
 import QtQuick.Shapes
+import "rockets.js" as Rockets
 
 Item {
     id: scene
 
-    // "starship", "falcon", "heavy", "glenn", "sls" or "electron" followed by "Launch", "Rud" (explosion on the pad),
+    // "starship", "falcon", "heavy", "glenn", "sls", "electron" or a name from rockets.js followed by "Launch", "Rud" (explosion on the pad),
     // "Break" (on the way up) or "Fail" (the upper stage after the separation),
     // "booster" or "ship" (of Starship) followed by "Catch", "Splash" or "Loss",
     // "falcon" or "glenn" followed by "Drone" (drone ship), "Splash" or "Loss", "falconLand", "heavySides",
@@ -31,11 +32,15 @@ Item {
     // Only stands on the pad and waits
     property bool standing: false
     property string padKind: "starship"
-    readonly property string kind: standing ? padKind : /^(falcon|heavy|glenn|sls|electron)/.exec(act)?.[0] ?? "starship"
+    readonly property string kind: standing ? padKind : /^(falcon|heavy|glenn|sls|electron)/.exec(act)?.[0] ?? Rockets.NAMES.find(n => act.startsWith(n)) ?? "starship"
+    // Its numbers, when it is one of rockets.js
+    readonly property var look: Rockets.look(kind)
     readonly property bool starship: kind === "starship"
+    // A steppe instead of the sea
+    readonly property bool inland: look?.inland === true
     // Heights in units of 0.84 m: the first stage, the rest, and the room along the panel; the power
     // of an explosion on the pad and when the fuel on the ground goes off
-    readonly property var spec: ({
+    readonly property var spec: look ? { first: look.first, upper: look.upper, need: look.first + look.upper + 66, power: look.power, groundAt: look.groundAt } : ({
         starship: { first: 84, upper: 62, need: 205, power: 1.1, groundAt: 0.55 },
         falcon: { first: 56.5, upper: 26.8, need: 150, power: 0.68, groundAt: 1.1 },
         heavy: { first: 56.5, upper: 26.8, need: 150, power: 0.85, groundAt: 0.9 },
@@ -44,10 +49,14 @@ Item {
         electron: { first: 14.4, upper: 7, need: recovering ? 168 : 110, power: 0.3, groundAt: 0.7 }
     })[kind]
     // When the side boosters come off and when the stages part
-    readonly property bool sided: kind === "heavy" || kind === "sls"
+    readonly property bool sided: kind === "heavy" || kind === "sls" || !!look?.sides
+    // The side boosters burn solid fuel
+    readonly property bool solid: kind === "sls" || look?.sides?.solid === true
+    // How much the escape tower pulls off, 0 without one
+    readonly property real rescued: kind === "sls" ? 17.4 : look?.escape ?? 0
     // At about a third of the way, but in a short panel not before the engines are above the tower
-    readonly property real sideAt: !sided ? Infinity : Math.max(11.5, Math.min(partAt - 1.5, 5.5 + Math.sqrt(2 * ((kind === "sls" ? 150 : 92) - 14) / acceleration)))
-    readonly property real partAt: kind === "glenn" ? 17 : kind === "sls" ? 16 : 15
+    readonly property real sideAt: !sided ? Infinity : Math.max(11.5, Math.min(partAt - 1.5, 5.5 + Math.sqrt(2 * ((kind === "sls" ? 150 : look ? look.first + look.upper + 14 : 92) - 14) / acceleration)))
+    readonly property real partAt: kind === "glenn" ? 17 : kind === "sls" || (look && sided) ? 16 : 15
     readonly property bool rud: act.endsWith("Rud") && !standing
     // Lost on the drone ship
     readonly property bool deckLoss: act === "falconLoss" || act === "glennLoss"
@@ -177,6 +186,8 @@ Item {
         // A side booster of Falcon Heavy
         property bool side: false
         property alias twist: firstJets.twist
+        readonly property bool hydrogen: scene.kind === "sls" || scene.look?.fuel === "hydrogen"
+        readonly property bool toxic: scene.look?.fuel === "toxic"
         width: 12
         height: side ? 54 : scene.spec.first
         Jets {
@@ -193,11 +204,11 @@ Item {
             anchors.top: parent.bottom
             power: first.flame
             // Kerosene, methane, or hydrogen, which hardly shows
-            wide: scene.kind === "glenn" ? 0.72 : scene.kind === "sls" ? 0.75 : scene.kind === "electron" ? 0.2 : 0.44
-            reach: scene.kind === "glenn" ? 44 : scene.kind === "sls" ? 20 : scene.kind === "electron" ? 15 : 34
-            hot: scene.kind === "glenn" ? "#f6e6ff" : scene.kind === "sls" ? "#fff0dc" : "#ffd9a0"
-            middle: scene.kind === "glenn" ? "#d8bc8cff" : scene.kind === "sls" ? "#90b8c8ff" : "#e0ff9a4a"
-            end: scene.kind === "glenn" ? "#006a60ff" : scene.kind === "sls" ? "#0090b0ff" : "#00c05030"
+            wide: scene.look ? 0.09 * scene.look.wide : scene.kind === "glenn" ? 0.72 : scene.kind === "sls" ? 0.75 : scene.kind === "electron" ? 0.2 : 0.44
+            reach: scene.kind === "glenn" ? 44 : first.hydrogen ? 20 : scene.kind === "electron" ? 15 : 34
+            hot: scene.kind === "glenn" ? "#f6e6ff" : first.hydrogen ? "#fff0dc" : "#ffd9a0"
+            middle: scene.kind === "glenn" ? "#d8bc8cff" : first.hydrogen ? "#90b8c8ff" : first.toxic ? "#c8ff8060" : "#e0ff9a4a"
+            end: scene.kind === "glenn" ? "#006a60ff" : first.hydrogen ? "#0090b0ff" : "#00c05030"
         }
         Loader {
             active: scene.starship
@@ -223,6 +234,11 @@ Item {
             active: scene.kind === "electron"
             sourceComponent: Parts.ElectronFirst { }
         }
+        Loader {
+            x: 6 - width / 2
+            active: scene.look !== null
+            sourceComponent: Parts.MadeFirst { look: scene.look }
+        }
     }
 
     // What flies on after the separation
@@ -237,8 +253,8 @@ Item {
             power: upper.flame
             wide: scene.kind === "glenn" ? 0.6 : scene.kind === "electron" ? 0.17 : 0.4
             reach: scene.kind === "electron" ? 12 : 34
-            middle: scene.kind === "glenn" || scene.kind === "sls" ? "#a0a8c8ff" : "#e0ff9a4a"
-            end: scene.kind === "glenn" || scene.kind === "sls" ? "#0080a0ff" : "#00c05030"
+            middle: scene.kind === "glenn" || scene.kind === "sls" || scene.look?.lightUpper ? "#a0a8c8ff" : "#e0ff9a4a"
+            end: scene.kind === "glenn" || scene.kind === "sls" || scene.look?.lightUpper ? "#0080a0ff" : "#00c05030"
         }
         Loader {
             active: scene.starship
@@ -264,37 +280,44 @@ Item {
             active: scene.kind === "electron"
             sourceComponent: Parts.ElectronSecond { }
         }
+        Loader {
+            x: 6 - width / 2
+            active: scene.look !== null
+            sourceComponent: Parts.MadeUpper { look: scene.look }
+        }
     }
 
-    // One of the two side boosters. Those of Falcon turn around and fly back, those of SLS only fall.
+    // One of the two side boosters. Those of Falcon turn around and fly back, the others only fall.
     component Side: Item {
         id: side
         property int direction: 1
-        readonly property bool solid: scene.kind === "sls"
+        readonly property bool solid: scene.solid
+        readonly property bool falls: scene.kind !== "heavy"
         readonly property real off: scene.launching ? Math.max(0, scene.t - scene.sideAt) : 0
         readonly property real speed: scene.acceleration * (scene.sideAt - 5.5)
         width: 12
-        height: solid ? 64 : 54
+        height: scene.look?.sides?.size[1] ?? (falls ? 64 : 54)
         // Leans out without touching the core
-        x: 50 + direction * ((solid ? 7.3 : 5.4) + 5 * off + 1.5 * off * off + height / 2 * Math.abs(Math.sin(rotation * Math.PI / 180)))
+        x: 50 + direction * ((scene.look?.sides?.beside ?? (falls ? 7.3 : 5.4)) + 5 * off + 1.5 * off * off + height / 2 * Math.abs(Math.sin(rotation * Math.PI / 180)))
         y: scene.tall - (off > 0 ? scene.climbAt(scene.sideAt) + speed * (off - off * off / 4.8) : scene.climb) - height
-        rotation: direction * (solid ? 9 * off + 9 * off * off : 172 * scene.ramp(scene.sideAt + 0.5, scene.sideAt + 2.3))
+        rotation: direction * (falls ? 9 * off + 9 * off * off : 172 * scene.ramp(scene.sideAt + 0.5, scene.sideAt + 2.3))
         opacity: 1 - scene.ramp(scene.sideAt + 2.8, scene.sideAt + 4.2)
         visible: opacity > 0
         Flame {
             anchors.top: parent.bottom
-            wide: side.solid ? 0.5 : 0.44
+            wide: scene.look ? 0.12 * (scene.look.sides?.size[0] ?? 0) : side.solid ? 0.5 : 0.44
             reach: side.solid ? 52 : 34
             hot: side.solid ? "#fffbe8" : "#ffd9a0"
-            middle: side.solid ? "#ffffc45a" : "#e0ff9a4a"
+            middle: side.solid ? "#ffffc45a" : scene.look?.fuel === "toxic" ? "#c8ff8060" : "#e0ff9a4a"
             end: side.solid ? "#30ff9040" : "#00c05030"
             power: !scene.launching ? 0 : side.off === 0 ? (side.solid ? scene.ramp(5.1, 5.5) : scene.ramp(4, 5.2) * (0.8 + 0.4 * scene.ramp(5.5, 9)))
-                : side.solid ? 0.35 * (1 - scene.ramp(scene.sideAt, scene.sideAt + 0.8))
+                : side.falls ? (side.solid ? 0.35 : 0) * (1 - scene.ramp(scene.sideAt, scene.sideAt + 0.8))
                 : 0.6 * scene.ramp(scene.sideAt + 1.6, scene.sideAt + 2) * (1 - scene.ramp(scene.sideAt + 3.2, scene.sideAt + 4))
         }
-        Jets { visible: !side.solid; x: 6; y: 5; t: scene.t; twist: scene.launching ? scene.twist(side.direction * 172, scene.sideAt + 0.5, scene.sideAt + 2.3) : 0 }
+        Jets { visible: !side.falls; x: 6; y: 5; t: scene.t; twist: scene.launching ? scene.twist(side.direction * 172, scene.sideAt + 0.5, scene.sideAt + 2.3) : 0 }
         Loader { x: 3.5; active: scene.kind === "heavy"; sourceComponent: Parts.FalconFirst { side: true } }
         Loader { x: 3.8; active: scene.kind === "sls"; sourceComponent: Parts.SlsBooster { } }
+        Loader { x: 6 - width / 2; active: !!scene.look?.sides; sourceComponent: Parts.MadeSide { look: scene.look; facing: side.direction } }
     }
 
     // A part that comes down on its engines. Several can come, each at its own time and place.
@@ -355,24 +378,24 @@ Item {
         }
     }
 
-    // Orion with its crew gets away from an explosion: the tower on the top pulls it off
+    // Orion or Shenzhou with its crew gets away from an explosion: the tower on the top pulls it off
     component Escape: Item {
         id: away
         // The height of the capsule at the moment of the explosion
         property real from: 0
         readonly property real age: scene.blown
         readonly property real way: 75 * Math.min(age, 1) ** 2 + 150 * Math.max(0, age - 1)
-        visible: scene.kind === "sls" && age > 0 && opacity > 0
+        visible: scene.rescued > 0 && age > 0 && opacity > 0
         x: 51 - 5 * age * age / (1 + 0.25 * age)
-        y: scene.tall - from - 17.4 - way
-        width: 10; height: 17.4
+        y: scene.tall - from - height - way
+        width: 10; height: scene.rescued
         rotation: -9 * Math.min(age, 3)
         opacity: 1 - scene.ramp(scene.boom + 4, scene.boom + 5.5)
         Repeater {
             model: [-1, 1]
             Flame {
                 required property int modelData
-                x: -1 + 1.6 * modelData; y: 7.4
+                x: -1 + (scene.look ? 0.9 : 1.6) * modelData; y: scene.look ? 4.8 : 7.4
                 rotation: -14 * modelData
                 transformOrigin: Item.Top
                 wide: 0.16; reach: 22
@@ -380,7 +403,12 @@ Item {
                 power: 1 - scene.ramp(scene.boom + 1.5, scene.boom + 2)
             }
         }
-        Item { width: 10; height: 17.4; clip: true; Parts.SlsUpper { } }
+        Item {
+            width: 10; height: away.height
+            clip: true
+            Loader { active: scene.kind === "sls"; sourceComponent: Parts.SlsUpper { } }
+            Loader { x: 5 - width / 2; active: scene.look !== null; sourceComponent: Parts.MadeUpper { look: scene.look } }
+        }
     }
 
     // The fire and the smoke, see shaders/blast.frag
@@ -469,6 +497,7 @@ Item {
         id: smoke
         // Seconds since the smoke started
         property real age: 0
+        readonly property bool orange: scene.look?.fuel === "toxic" && !scene.solid
         visible: age > 0 && age < 9
         Repeater {
             model: 14
@@ -480,7 +509,7 @@ Item {
                 x: (index - 6.5) * 7 * (1 - Math.exp(-own / 1.4)) - r
                 y: -r * 0.8 - Math.abs(turn) * 10
                 width: 2 * r; height: 2 * r; radius: r
-                color: index % 3 ? "#e6e9ed" : "#c3c9d1"
+                color: smoke.orange ? (index % 3 ? "#e2a566" : "#c47d43") : index % 3 ? "#e6e9ed" : "#c3c9d1"
                 opacity: own > 0 ? 0.5 * Math.max(0, 1 - smoke.age / 9) : 0
             }
         }
@@ -513,14 +542,14 @@ Item {
             Rectangle {
                 y: parent.height - height; width: parent.width; height: scene.backdrop ? 84 : 6
                 gradient: Gradient {
-                    GradientStop { position: 0; color: "#9db4c6" }
-                    GradientStop { position: 0.2; color: "#6d92b1" }
-                    GradientStop { position: 1; color: "#35597c" }
+                    GradientStop { position: 0; color: scene.inland ? "#b7ab93" : "#9db4c6" }
+                    GradientStop { position: 0.2; color: scene.inland ? "#a3967a" : "#6d92b1" }
+                    GradientStop { position: 1; color: scene.inland ? "#6f6449" : "#35597c" }
                 }
             }
             // Glints on the water
             Repeater {
-                model: scene.backdrop ? 26 : 0
+                model: scene.backdrop && !scene.inland ? 26 : 0
                 Rectangle {
                     required property int index
                     readonly property real depth: (index * 0.381966) % 1
@@ -603,6 +632,14 @@ Item {
                 steel: "#59636d"
                 arms: [[86, 10], [98, 12], [109, 12]]
             }
+            Gantry {
+                readonly property real gap: 3
+                away: scene.launching ? scene.ramp(4.3, 5.4) : 0
+                visible: scene.look !== null && !scene.landing
+                x: 56 + gap + (scene.look ? Rockets.reach(scene.look) : 0); y: parent.height - tall - 9
+                tall: scene.spec.first + scene.spec.upper - 1
+                arms: scene.look ? Rockets.arms(scene.look, gap) : []
+            }
             // The pad of Electron is as small as the rocket
             Gantry {
                 away: scene.launching ? scene.ramp(4.3, 5.4) : 0
@@ -645,13 +682,15 @@ Item {
                     readonly property real slowed: scene.apart > 0 ? partSpeed * Math.min(scene.apart, 3.4) ** 2 / 6.8 : 0
                     // Only some come back; the others tumble and fall
                     readonly property bool returns: scene.starship || scene.kind === "falcon"
+                    // LVM3 leaves the ground on its side boosters alone
+                    readonly property real lit: scene.look?.lateCore ? scene.sideAt - 1.2 : 4
                     x: 50
                     y: scene.tall - scene.climb - scene.spec.first + slowed
                     readonly property bool steered: returns || scene.kind === "glenn"
                     rotation: (steered ? -175 : -65) * scene.ramp(scene.partAt + 0.6, scene.partAt + 2.8)
                     twist: steered && scene.launching ? scene.twist(-175, scene.partAt + 0.6, scene.partAt + 2.8) : 0
                     opacity: 1 - scene.ramp(scene.partAt + 3, scene.partAt + 5)
-                    flame: !scene.launching ? 0 : scene.t < scene.partAt ? scene.ramp(4, 5.2) * (0.8 + 0.4 * scene.ramp(5.5, 9))
+                    flame: !scene.launching ? 0 : scene.t < scene.partAt ? scene.ramp(lit, lit + 1.2) * (0.8 + 0.4 * scene.ramp(5.5, 9))
                         : returns ? 0.55 * scene.ramp(scene.partAt + 2, scene.partAt + 2.6) * (1 - scene.ramp(scene.partAt + 3.6, scene.partAt + 4.6)) : 0
                 }
                 Upper {
@@ -674,13 +713,13 @@ Item {
             Repeater {
                 id: trail
                 readonly property real step: (Math.min(scene.sideAt, scene.boom) - 5.5) / 56
-                model: scene.kind === "sls" && scene.launching ? 56 : 0
+                model: scene.solid && scene.launching ? 56 : 0
                 Rectangle {
                     required property int index
                     readonly property real since: 5.5 + trail.step * index
                     readonly property real age: scene.t - since
                     readonly property real gap: scene.climbAt(since + trail.step) - scene.climbAt(since)
-                    readonly property real r: 6 + 9 * (1 - Math.exp(-Math.max(0, age) / 1.8))
+                    readonly property real r: (scene.look ? 0.7 : 1) * (6 + 9 * (1 - Math.exp(-Math.max(0, age) / 1.8)))
                     x: 56 - r + 2.5 * Math.sin(index * 2.4) - 1.2 * Math.max(0, age)
                     y: scene.tall - scene.climbAt(since) + 16 - r
                     width: 2 * r; height: 2 * r + gap; radius: r
@@ -689,7 +728,7 @@ Item {
                     visible: opacity > 0
                 }
             }
-            Smoke { x: 56; y: parent.height; age: scene.launching ? scene.t - 4.2 : 0; scale: scene.kind === "sls" ? 1.7 : scene.kind === "heavy" ? 1.25 : scene.kind === "electron" ? 0.4 : 1 }
+            Smoke { x: 56; y: parent.height; age: scene.launching ? scene.t - 4.2 : 0; scale: scene.kind === "sls" ? 1.7 : scene.solid ? 1.4 : scene.kind === "heavy" ? 1.25 : scene.kind === "electron" ? 0.4 : 1 }
 
             // Rapid unscheduled disassembly: starts in the upper stage and takes the rest with it.
             // Falcon loses the fairing last, like Amos 6; Starship is gone at once, like Ship 36.
@@ -713,15 +752,15 @@ Item {
                     id: shards
                     readonly property real first: scene.spec.first
                     readonly property real nose: scene.spec.upper * 0.62
-                    Shard { visible: scene.kind !== "sls"; y: scene.tall - 14 - shards.first - scene.spec.upper; height: shards.nose; age: scene.blown - 1.9; across: -7; spin: -30; Upper { } }
+                    Shard { visible: scene.rescued === 0; y: scene.tall - 14 - shards.first - scene.spec.upper; height: shards.nose; age: scene.blown - 1.9; across: -7; spin: -30; Upper { } }
                     Shard { visible: scene.blown < 0.45; y: scene.tall - 14 - shards.first - scene.spec.upper + shards.nose; height: scene.spec.upper - shards.nose; cut: shards.nose; Upper { } }
                     Shard { y: scene.tall - 14 - shards.first; height: shards.first / 2; age: scene.blown - scene.spec.groundAt; across: -13; spin: -26; First { } }
                     Shard { y: scene.tall - 14 - shards.first / 2; height: shards.first / 2; cut: shards.first / 2; age: scene.blown - scene.spec.groundAt - 0.3; across: 5; spin: 14; First { } }
-                    Shard { visible: scene.sided; x: 36 - 6.4; y: scene.tall - 78; height: 64; age: scene.blown - 0.5; across: -19; up: scene.kind === "sls" ? 34 : 4; spin: -34; Side { x: 0; y: 64 - height; direction: -1 } }
-                    Shard { visible: scene.sided; x: 36 + 6.4; y: scene.tall - 78; height: 64; age: scene.blown - 0.6; across: 17; up: scene.kind === "sls" ? 40 : 6; spin: 40; Side { x: 0; y: 64 - height } }
+                    Shard { visible: scene.sided; x: 36 - (scene.look?.sides?.beside ?? 6.4); y: scene.tall - 78; height: 64; age: scene.blown - 0.5; across: -19; up: scene.solid ? 34 : 4; spin: -34; Side { x: 0; y: 64 - height; direction: -1 } }
+                    Shard { visible: scene.sided; x: 36 + (scene.look?.sides?.beside ?? 6.4); y: scene.tall - 78; height: 64; age: scene.blown - 0.6; across: 17; up: scene.solid ? 40 : 6; spin: 40; Side { x: 0; y: 64 - height } }
                 }
             }
-            Escape { from: (scene.rud ? 14 : scene.blownAt) + scene.spec.first + 10.4; visible: scene.kind === "sls" && (scene.rud || scene.broken) && scene.blown > 0 && opacity > 0 }
+            Escape { from: (scene.rud ? 14 : scene.blownAt) + scene.spec.first + scene.spec.upper - scene.rescued; visible: scene.rescued > 0 && (scene.rud || scene.broken) && scene.blown > 0 && opacity > 0 }
 
             // Drone ship
             Shape {

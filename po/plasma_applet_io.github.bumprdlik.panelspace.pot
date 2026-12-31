@@ -148,6 +148,26 @@ msgstr ""
 
 #: package/contents/ui/configGeneral.qml
 msgctxt "@option:check"
+msgid "Long March launches (China)"
+msgstr ""
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Ariane 6 launches (Europe)"
+msgstr ""
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "H3 launches (Japan)"
+msgstr ""
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "LVM3 launches (India)"
+msgstr ""
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
 msgid "Rocket waiting on the pad, 15 minutes before the launch"
 msgstr ""
 
@@ -389,6 +409,16 @@ msgstr ""
 #: package/contents/ui/configGeneral.qml
 msgctxt "@item:inlistbox"
 msgid "Electron RUD after the separation"
+msgstr ""
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox %1 is a rocket"
+msgid "%1 launch"
+msgstr ""
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox %1 is a rocket"
+msgid "%1 RUD on the pad, the crew escapes"
 msgstr ""
 
 #: package/contents/ui/configGeneral.qml

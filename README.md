@@ -5,7 +5,8 @@ desktop, and lets the International Space Station fly by when it is above you.
 
 ![Launches, landings, a catch by a helicopter and an explosion](images/launches.gif)
 
-- **Rockets**: Starship, Falcon 9, Falcon Heavy, New Glenn, SLS and Electron
+- **Rockets**: Starship, Falcon 9, Falcon Heavy, New Glenn, SLS and Electron, and from the rest of the
+  world Long March, Ariane 6, H3 and LVM3
 - **Landings**: on land, on a drone ship, in the arms of the tower, on a parachute, or not at all
 - **ISS**: crosses the panel for as long as it really crosses your sky
 - **On the desktop**: whole flights over the wallpaper, with a camera that follows the rocket
@@ -27,10 +28,16 @@ side and they fly along the panel, towards its longer part.
 
 ![A vertical and a horizontal panel](images/desktop.png)
 
-All rockets have one scale, so a small one looks small. Only Electron and Falcon are drawn
-a little thicker, and the camera moves closer for the parachute and the helicopter.
+All rockets have one scale, so a small one looks small. Only Electron, Falcon and the thin Long Marches
+are drawn a little thicker, and the camera moves closer for the parachute and the helicopter.
 
 ![The rockets next to each other](images/sizes.png)
+
+Long March has eight looks for its many versions, from the old ones with their orange smoke to the crewed 2F
+with its escape tower. The small Long March 11 and the rockets of the private Chinese companies are left out.
+Long March, Ariane 6, H3 and LVM3 only take off here; if one of them tries to land, that does not play.
+
+![Long March, Ariane 6, H3 and LVM3 next to each other](images/more-rockets.png)
 
 A failed launch or landing plays too. If the computer was off or asleep, only what you can still
 catch is played, not the flights you missed.
@@ -139,7 +146,8 @@ Until then Plasma keeps running the old version.
 - Panels thinner than about 40 px work, but Electron is only a few pixels long there.
 - Plasma has no official way to draw over a whole panel or desktop. The widget finds them among
   its parent items, so a future Plasma version may break it.
-- The times and results are only as good as the database.
+- The times and results are only as good as the database. Chinese launches often appear in it only a few
+  days ahead, and their result may come an hour later.
 
 ## Changing the shaders
 

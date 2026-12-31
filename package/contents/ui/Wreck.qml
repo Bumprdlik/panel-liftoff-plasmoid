@@ -1,10 +1,11 @@
 /*
  * What is left of a rocket that has just blown up over the desktop: the fire, the torn parts, the burning
- * pieces, and Orion that gets away from it. Everything is a function of the age.
+ * pieces, and the capsule with a crew that gets away from it. Everything is a function of the age.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 import QtQuick
+import "rockets.js" as Rockets
 
 Item {
     id: wreck
@@ -26,7 +27,11 @@ Item {
     readonly property real cosine: Math.cos(turn * Math.PI / 180)
     // Lengths of both stages, power of the whole rocket on the pad and when the fuel on the ground goes off,
     // as in Rocket.qml
-    readonly property var spec: ({
+    readonly property var look: Rockets.look(rocket)
+    // How much the escape tower pulls off, 0 without one
+    readonly property real rescued: rocket === "sls" ? 17.4 : look?.escape ?? 0
+    readonly property bool solid: rocket === "sls" || look?.sides?.solid === true
+    readonly property var spec: look ? { first: look.first, upper: look.upper, power: look.power, groundAt: look.groundAt, landed: 0.5 } : ({
         super: { first: 84, upper: 62, power: 1.1, groundAt: 0.55, landed: 0.68 },
         star: { first: 62, upper: 0, power: 1.1, groundAt: 0.55, landed: 0.62 },
         falcon: { first: 56.5, upper: 26.8, power: 0.68, groundAt: 1.1, landed: 0.5 },
@@ -47,26 +52,32 @@ Item {
     Component { id: slsCore; Parts.SlsCore { } }
     Component { id: slsBooster; Parts.SlsBooster { } }
     Component { id: slsUpper; Parts.SlsUpper { } }
+    Component { id: madeFirst; Parts.MadeFirst { look: wreck.look } }
+    Component { id: madeUpper; Parts.MadeUpper { look: wreck.look } }
+    Component { id: madeSide; Parts.MadeSide { look: wreck.look } }
     Component { id: electronFirst; Parts.ElectronFirst { } }
     Component { id: electronSecond; Parts.ElectronSecond { } }
 
     // [component, its middle across, its lower end, width, height, what is cut off from its top]
     readonly property var whole: {
-        const first = { super: [superHeavy, 12], star: [starship, 12], falcon: [falconFirst, 5], heavy: [falconFirst, 5],
+        const first = look ? [madeFirst, look.wide] : { super: [superHeavy, 12], star: [starship, 12], falcon: [falconFirst, 5], heavy: [falconFirst, 5],
             glenn: [glennFirst, 8.4], sls: [slsCore, 10], electron: [electronFirst, 2.2] }[rocket];
-        const upper = { super: [starship, 12], falcon: [falconSecond, 5], heavy: [falconSecond, 5], glenn: [glennSecond, 8.4],
+        const upper = look ? [madeUpper, look.wide] : { super: [starship, 12], falcon: [falconSecond, 5], heavy: [falconSecond, 5], glenn: [glennSecond, 8.4],
             sls: [slsUpper, 10], electron: [electronSecond, 2.2] }[rocket];
         const list = [];
         if (what !== "upper") {
             list.push([first[0], 0, 0, first[1], spec.first, 0]);
         }
         if (what !== "first" && upper) {
-            list.push([upper[0], 0, what === "upper" ? 0 : spec.first, upper[1], spec.upper, rocket === "sls" && what === "all" ? 17.4 : 0]);
+            list.push([upper[0], 0, what === "upper" ? 0 : spec.first, upper[1], spec.upper, what === "all" ? rescued : 0]);
         }
         if (what === "all" && rocket === "heavy") {
             list.push([falconSide, -5.4, 0, 5, 54, 0], [falconSide, 5.4, 0, 5, 54, 0]);
         } else if (what === "all" && rocket === "sls") {
             list.push([slsBooster, -7.3, 0, 4.4, 64, 0], [slsBooster, 7.3, 0, 4.4, 64, 0]);
+        } else if (what === "all" && look?.sides) {
+            const [wide, tall] = look.sides.size;
+            list.push([madeSide, -look.sides.beside, 0, wide, tall, 0], [madeSide, look.sides.beside, 0, wide, tall, 0]);
         }
         return list;
     }
@@ -86,7 +97,7 @@ Item {
                     after: air ? 0.07 * n : what === "first" ? 0.12 * i : across !== 0 ? 0.5
                         : bottom > 0 ? (rocket === "super" ? 0.2 * i : rocket === "electron" ? 1.1 : 1.9) : spec.groundAt + 0.3 * i,
                     speed: side * (air ? 12 + 26 * u : 7 + 14 * u),
-                    rise: air ? 46 * (v - 0.35) : rocket === "super" && bottom > 0 ? 50 - 34 * i : across !== 0 && rocket === "sls" ? 36 : 5 * v,
+                    rise: air ? 46 * (v - 0.35) : rocket === "super" && bottom > 0 ? 50 - 34 * i : across !== 0 && solid ? 36 : 5 * v,
                     spin: side * (air ? 50 + 110 * v : 22 + 60 * u)
                 });
             }
@@ -131,14 +142,14 @@ Item {
         }
     }
 
-    // Orion with its crew gets away: the tower on the top pulls it off
+    // Orion or Shenzhou with its crew gets away: the tower on the top pulls it off
     Item {
         id: orion
         readonly property real way: 75 * Math.min(wreck.age, 1) ** 2 + 150 * Math.max(0, wreck.age - 1)
-        readonly property real up: 90.7 + 27.8 - 8.7 + way
-        visible: wreck.rocket === "sls" && wreck.what === "all" && opacity > 0
+        readonly property real up: wreck.spec.first + wreck.spec.upper - height / 2 + way
+        visible: wreck.rescued > 0 && wreck.what === "all" && opacity > 0
         opacity: 1 - Math.max(0, Math.min(1, (wreck.age - 5) / 1.5))
-        width: 10; height: 17.4
+        width: 10; height: wreck.rescued
         x: wreck.base.x + (orion.up * wreck.sine - 5 * wreck.age ** 2 / (1 + 0.25 * wreck.age)) * wreck.grain - width / 2
         y: wreck.base.y - orion.up * wreck.cosine * wreck.grain - height / 2
         rotation: wreck.turn - 9 * Math.min(wreck.age, 3)
@@ -147,7 +158,7 @@ Item {
             model: [-1, 1]
             Rectangle {
                 required property int modelData
-                x: 5 + 1.4 * modelData - width / 2; y: 7.4
+                x: 5 + (wreck.look ? 0.8 : 1.4) * modelData - width / 2; y: wreck.look ? 4.8 : 7.4
                 width: 1.8; height: 22 * (0.9 + 0.1 * Math.sin(wreck.age * 61)); radius: 0.9
                 transformOrigin: Item.Top
                 rotation: -14 * modelData
@@ -160,7 +171,12 @@ Item {
                 }
             }
         }
-        Item { width: 10; height: 17.4; clip: true; Parts.SlsUpper { } }
+        Item {
+            width: 10; height: orion.height
+            clip: true
+            Loader { active: wreck.rocket === "sls"; sourceComponent: slsUpper }
+            Loader { active: wreck.look !== null; x: 5 - width / 2; sourceComponent: madeUpper }
+        }
     }
 
     // The fire and the smoke, see shaders/blast.frag

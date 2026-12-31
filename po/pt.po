@@ -142,6 +142,26 @@ msgstr "Electron: lançamentos"
 
 #: package/contents/ui/configGeneral.qml
 msgctxt "@option:check"
+msgid "Long March launches (China)"
+msgstr "Longa Marcha: lançamentos (China)"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Ariane 6 launches (Europe)"
+msgstr "Ariane 6: lançamentos (Europa)"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "H3 launches (Japan)"
+msgstr "H3: lançamentos (Japão)"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "LVM3 launches (India)"
+msgstr "LVM3: lançamentos (Índia)"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@option:check"
 msgid "Rocket waiting on the pad, 15 minutes before the launch"
 msgstr "Foguete à espera na plataforma, 15 minutos antes do lançamento"
 
@@ -384,6 +404,16 @@ msgstr "Electron: explosão em voo"
 msgctxt "@item:inlistbox"
 msgid "Electron RUD after the separation"
 msgstr "Electron: explosão após a separação"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox %1 is a rocket"
+msgid "%1 launch"
+msgstr "%1: lançamento"
+
+#: package/contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox %1 is a rocket"
+msgid "%1 RUD on the pad, the crew escapes"
+msgstr "%1: explosão na plataforma, a tripulação escapa"
 
 #: package/contents/ui/configGeneral.qml
 msgctxt "@action:button"

@@ -36,7 +36,7 @@ void main() {
         color = vec3(1.0);
         a = 1.0 - smoothstep(0.6, 1.0, d);
     } else {
-        color = mix(vec3(0.639, 0.616, 0.643), vec3(1.0, 0.745, 0.471), clamp(look.x, 0.0, 1.0));
+        color = mix(mix(vec3(0.639, 0.616, 0.643), vec3(0.78, 0.46, 0.24), look.w), vec3(1.0, 0.745, 0.471), clamp(look.x, 0.0, 1.0));
         a = d < 0.45 ? mix(1.0, 0.62, d / 0.45) : d < 0.8 ? mix(0.62, 0.14, (d - 0.45) / 0.35) : 0.14 * max(0.0, (1.0 - d) / 0.2);
     }
     a *= look.y * qt_Opacity;

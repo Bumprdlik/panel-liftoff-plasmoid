@@ -7,7 +7,7 @@
 layout(location = 0) in vec4 qt_Vertex;
 layout(location = 1) in vec2 qt_MultiTexCoord0;
 layout(location = 0) out vec2 across;
-layout(location = 1) out vec4 look; // lit, opacity, 1 = sharp dot, 2 = wave
+layout(location = 1) out vec4 look; // lit, opacity, 1 = sharp dot, 2 = wave, how orange the smoke is
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
@@ -69,17 +69,18 @@ void main() {
 
     vec2 at = vec2(0.0);
     vec2 size = vec2(0.0);
-    float r = 0.0, lit = 0.0, alpha = 0.0, form = 0.0;
+    float r = 0.0, lit = 0.0, alpha = 0.0, form = 0.0, rust = 0.0;
     bool inWorld = true;
 
     if (kind < 0.5) {
         trail(i, at, r, lit, alpha);
     } else if (kind < 1.5) {
-        // place: pad, light
+        // place: pad, light, how orange it is
         float age = t - 4.0 - 2.2 * u;
         r = 18.0 + 66.0 * (1.0 - exp(-max(age, 0.0) / 2.4)) * (0.6 + 0.6 * v);
         at = vec2(place.x + side * (18.0 + 190.0 * v) * (1.0 - exp(-age / 1.6)) + age * 3.0, ground - 0.5 * r * u - age * 2.2 * u);
         lit = 0.9 * place.y;
+        rust = place.z;
         alpha = age > 0.0 ? 0.3 * exp(-age / 5.0) : 0.0;
     } else if (kind < 2.5) {
         // place: landing zone, light, time of the landing, height of the deck
@@ -145,6 +146,6 @@ void main() {
         alpha = 0.0;
     }
     across = vec2(column, corner.y);
-    look = vec4(lit, alpha, form, 0.0);
+    look = vec4(lit, alpha, form, rust);
     gl_Position = qt_Matrix * vec4(at + (2.0 * corner - 1.0) * size, 0.0, 1.0);
 }

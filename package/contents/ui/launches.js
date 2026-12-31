@@ -23,8 +23,27 @@ const ROCKETS = [
     { kind: "heavy", name: "Falcon Heavy", pattern: /^Falcon Heavy\b/ },
     { kind: "glenn", name: "New Glenn", pattern: /^New Glenn\b/ },
     { kind: "sls", name: "SLS", pattern: /^(SLS|Space Launch System)\b/ },
-    { kind: "electron", name: "Electron", pattern: /^Electron\b/ }
+    { kind: "electron", name: "Electron", pattern: /^Electron\b/ },
+    // Those of rockets.js. "group" is their common switch in the settings; the flights have the full name of the
+    // rocket, like "Long March 2D". They never land, or nobody says how it went.
+    { kind: "marchOld", group: "march", name: "Long March", pattern: /^Long March (2[CD]|4[BC])\b/ },
+    { kind: "marchCrew", group: "march", name: "Long March", pattern: /^Long March 2F\b/ },
+    { kind: "marchTall", group: "march", name: "Long March", pattern: /^Long March 3[BC]\b/ },
+    { kind: "marchBig", group: "march", name: "Long March", pattern: /^Long March 5B?\b/ },
+    { kind: "marchSix", group: "march", name: "Long March", pattern: /^Long March 6A\b/ },
+    { kind: "marchSeven", group: "march", name: "Long March", pattern: /^Long March 7A?\b/ },
+    { kind: "marchEight", group: "march", name: "Long March", pattern: /^Long March 8A?\b/ },
+    { kind: "marchNew", group: "march", name: "Long March", pattern: /^Long March (6C?|10[AB]|12[AB]?)\b/ },
+    { kind: "ariane", group: "ariane", name: "Ariane 6", pattern: /^Ariane 6\d?\b/ },
+    { kind: "h3Plain", group: "h3", name: "H3", pattern: /^H3-30/ },
+    { kind: "h3Solid", group: "h3", name: "H3", pattern: /^H3\b/ },
+    { kind: "lvm", group: "lvm", name: "LVM3", pattern: /^LVM-?3\b/ }
 ];
+
+// The switch in the settings that a rocket belongs to
+function groupOf(kind) {
+    return ROCKETS.find(r => r.kind === kind)?.group ?? kind;
+}
 
 // Which rocket an animation is about
 function kindOf(clip) {
@@ -106,7 +125,7 @@ function simplify(text, now) {
             id: r.id,
             kind: rocket.kind,
             lostOnPad: lostOnPad(r),
-            name: rocket.name + (number ? " " + number[0] : ": " + r.name.replace(/^.*?\| */, "")),
+            name: (rocket.group ? r.name.split(/ *\|/)[0] : rocket.name) + (number ? " " + number[0] : ": " + r.name.replace(/^.*?\| */, "")),
             net: Date.parse(r.net),
             precision: r.net_precision ? r.net_precision.name : "",
             flown: flown,
@@ -115,7 +134,7 @@ function simplify(text, now) {
             ready: r.status.id === 1 || r.status.id === 5,
             // The landings are known only from the details that came after the launch
             detailed: flown && Array.isArray(stages),
-            booster: landing(core),
+            booster: rocket.group ? NO_LANDING : landing(core),
             sides: rocket.kind === "heavy" ? together((stages ?? []).filter(s => s !== core)) : NO_LANDING,
             ship: rocket.kind === "starship" ? landing(r.rocket?.spacecraft_stage?.[0]) : NO_LANDING,
             streams: streams(r),
@@ -130,7 +149,7 @@ function starlink(flight) {
 }
 
 // A new list: keeps the details that are already known, and only the flights of this and the next
-// month and the next one of each rocket. Those marked "later" are only for the list, nothing is asked because
+// month and the next one of each rocket or group of them. Those marked "later" are only for the list, nothing is asked because
 // of them.
 function mergeList(old, fresh, now) {
     const kinds = {};
@@ -139,9 +158,9 @@ function mergeList(old, fresh, now) {
     const end = Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 2, 1);
     const isFirst = (f, name) => !f.flown && !(name in kinds) && (kinds[name] = true);
     return fresh.filter(f => {
-        const first = isFirst(f, f.kind);
+        const first = isFirst(f, groupOf(f.kind));
         // Starlink may be left out, so the first of the other Falcons is needed too
-        const other = !starlink(f) && isFirst(f, f.kind + " other");
+        const other = !starlink(f) && isFirst(f, groupOf(f.kind) + " other");
         f.later = !first && f.net >= now + 14 * 24 * HOUR;
         return first || other || f.net < Math.max(end, now + 14 * 24 * HOUR);
     }).map(f => {
@@ -291,7 +310,9 @@ function nextQuestion(flights, seen, listTime, now, jitter = 0) {
             } else if (f.asked < after) {
                 offer(Math.min(f.asked + 10 * MINUTE, after), f.id);
             } else if (f.asked < f.net + 48 * HOUR) {
-                offer(f.asked + (f.asked < f.net + 3 * HOUR ? 5 * MINUTE : HOUR), f.id);
+                // China often confirms a launch only after an hour, and others may need the questions meanwhile
+                const pause = groupOf(f.kind) === "march" && f.asked > f.net + 15 * MINUTE ? 10 : 5;
+                offer(f.asked + (f.asked < f.net + 3 * HOUR ? pause * MINUTE : HOUR), f.id);
             }
         } else if (!f.detailed) {
             if (seen[f.id] !== ALL && now - f.net < patience(f)) {

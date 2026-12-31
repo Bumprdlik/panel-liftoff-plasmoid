@@ -35,7 +35,7 @@ function plain(xml) {
 // "ŽIVĚ: Falcon 9 (USSF-494)" is { kind: "falcon", mission: "USSF-494" }; null for anything else
 function planned(title) {
     const live = /^\s*ŽIVĚ[^:]*:\s*([^(]+?)\s*\((.+)\)\s*$/i.exec(title);
-    const rocket = live ? live[1].replace(/^super ?heavy /i, "") : "";
+    const rocket = live ? live[1].replace(/^super ?heavy /i, "").replace(/^(CZ|Dlouhý pochod)[ -]*/i, "Long March ") : "";
     const kind = live ? Launches.ROCKETS.find(r => r.pattern.test(rocket + " |"))?.kind : "";
     return kind ? { kind: kind, mission: live[2] } : null;
 }
@@ -113,7 +113,7 @@ function findPlanned(flight, name, videos) {
     const nickname = flight.kind === "electron";
     return videos.find(v => {
         const { kind, mission } = planned(v.title) ?? {};
-        return kind === flight.kind
+        return Launches.groupOf(kind) === Launches.groupOf(flight.kind)
             && [mission].concat(nickname ? [] : mission.split(/\s*[+&,\/]\s*|\s+a\s+/)).some(m => matches(m, name, nickname));
     });
 }
@@ -178,7 +178,7 @@ function findNamed(flight, name, videos) {
 // The stream of a flight like those in launches.js, or null. The newest one: after a scrub there is a new
 // stream for the next attempt
 function find(flight, videos, source) {
-    const name = flight.name.replace(Launches.ROCKETS.find(r => r.kind === flight.kind)?.name ?? "", "");
+    const name = flight.name.replace(/^[^:]*: /, "").replace(Launches.ROCKETS.find(r => r.kind === flight.kind)?.name ?? "", "");
     const video = (CHANNELS[source].planned ? findPlanned : findNamed)(flight, name, videos);
     return video ? { url: "https://www.youtube.com/watch?v=" + video.id, by: CHANNELS[source].by, site: "YouTube" } : null;
 }

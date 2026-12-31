@@ -18,6 +18,10 @@ KCM.SimpleKCM {
     property alias cfg_showGlenn: showGlenn.checked
     property alias cfg_showSls: showSls.checked
     property alias cfg_showElectron: showElectron.checked
+    property alias cfg_showMarch: showMarch.checked
+    property alias cfg_showAriane: showAriane.checked
+    property alias cfg_showH3: showH3.checked
+    property alias cfg_showLvm: showLvm.checked
     property alias cfg_skipStarlink: skipStarlink.checked
     property alias cfg_showPad: showPad.checked
     property alias cfg_showPadOnDesktop: showPadOnDesktop.checked
@@ -95,6 +99,22 @@ KCM.SimpleKCM {
             text: i18nc("@option:check", "Electron launches")
         }
         QtControls.CheckBox {
+            id: showMarch
+            text: i18nc("@option:check", "Long March launches (China)")
+        }
+        QtControls.CheckBox {
+            id: showAriane
+            text: i18nc("@option:check", "Ariane 6 launches (Europe)")
+        }
+        QtControls.CheckBox {
+            id: showH3
+            text: i18nc("@option:check", "H3 launches (Japan)")
+        }
+        QtControls.CheckBox {
+            id: showLvm
+            text: i18nc("@option:check", "LVM3 launches (India)")
+        }
+        QtControls.CheckBox {
             id: showPad
             visible: !onDesktop
             text: i18nc("@option:check", "Rocket waiting on the pad, 15 minutes before the launch")
@@ -167,7 +187,19 @@ KCM.SimpleKCM {
                     { name: "electronSplash", text: i18nc("@item:inlistbox", "Electron splashdown") },
                     { name: "electronRud", text: i18nc("@item:inlistbox", "Electron RUD on the pad") },
                     { name: "electronBreak", text: i18nc("@item:inlistbox", "Electron RUD in flight") },
-                    { name: "electronFail", text: i18nc("@item:inlistbox", "Electron RUD after the separation") }
+                    { name: "electronFail", text: i18nc("@item:inlistbox", "Electron RUD after the separation") },
+                    { name: "marchOldLaunch", text: i18nc("@item:inlistbox %1 is a rocket", "%1 launch", "Long March 4B") },
+                    { name: "marchCrewLaunch", text: i18nc("@item:inlistbox %1 is a rocket", "%1 launch", "Long March 2F") },
+                    { name: "marchCrewRud", text: i18nc("@item:inlistbox %1 is a rocket", "%1 RUD on the pad, the crew escapes", "Long March 2F") },
+                    { name: "marchTallLaunch", text: i18nc("@item:inlistbox %1 is a rocket", "%1 launch", "Long March 3B") },
+                    { name: "marchBigLaunch", text: i18nc("@item:inlistbox %1 is a rocket", "%1 launch", "Long March 5") },
+                    { name: "marchSixLaunch", text: i18nc("@item:inlistbox %1 is a rocket", "%1 launch", "Long March 6A") },
+                    { name: "marchSevenLaunch", text: i18nc("@item:inlistbox %1 is a rocket", "%1 launch", "Long March 7A") },
+                    { name: "marchEightLaunch", text: i18nc("@item:inlistbox %1 is a rocket", "%1 launch", "Long March 8A") },
+                    { name: "marchNewLaunch", text: i18nc("@item:inlistbox %1 is a rocket", "%1 launch", "Long March 12") },
+                    { name: "arianeLaunch", text: i18nc("@item:inlistbox %1 is a rocket", "%1 launch", "Ariane 6") },
+                    { name: "h3SolidLaunch", text: i18nc("@item:inlistbox %1 is a rocket", "%1 launch", "H3") },
+                    { name: "lvmLaunch", text: i18nc("@item:inlistbox %1 is a rocket", "%1 launch", "LVM3") }
                 ]
             }
             QtControls.Button {

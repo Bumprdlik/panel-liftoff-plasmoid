@@ -1,6 +1,6 @@
 /*
- * Parts of the rockets, all in one scale: 1.19 units are one metre. Only Falcon is about a tenth
- * and Electron a half thicker than it should be, so that they do not get lost in a thin panel.
+ * Parts of the rockets, all in one scale: 1.19 units are one metre. Only Falcon and the thin Long Marches are
+ * about a tenth and Electron a half thicker than they should be, so that they do not get lost in a thin panel.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
@@ -381,5 +381,94 @@ Item {
             Rectangle { required property real modelData; y: modelData; width: 4.4; height: 0.5; color: "#7f8790" }
         }
         Rectangle { x: 1.3; y: 31.5; width: 1.7; height: 9; radius: 0.5; color: "#d8321f" }
+    }
+
+    // The rockets of rockets.js. Letters, flags and rings of another colour:
+    component Paint: Item {
+        id: paint
+        property var bands: []
+        property var marks: []
+        Repeater {
+            model: paint.bands
+            Tube { required property var modelData; y: modelData[0]; width: paint.width; height: modelData[1]; dark: modelData[2]; light: modelData[3] }
+        }
+        Repeater {
+            model: paint.marks
+            Rectangle { required property var modelData; x: modelData[0]; y: modelData[1]; width: modelData[2]; height: modelData[3]; color: modelData[4]; opacity: 0.85; antialiasing: true }
+        }
+    }
+
+    component MadeFirst: Item {
+        id: made
+        required property var look
+        width: look.wide
+        height: look.first
+        Shape {
+            visible: made.look.fins === true
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: "transparent"; fillColor: "#8b939c"
+                PathSvg { path: `M0.3 ${made.height - 6} L-1.8 ${made.height - 1.6} V${made.height} H0.3 Z M${made.width - 0.3} ${made.height - 6} L${made.width + 1.8} ${made.height - 1.6} V${made.height} H${made.width - 0.3} Z` }
+            }
+        }
+        Rectangle { x: 0.5; y: parent.height - 1.4; width: parent.width - 1; height: 1.4; color: "#23282e"; antialiasing: true }
+        Tube { width: parent.width; height: parent.height - 1; dark: made.look.paint?.[0] ?? "#a4abb3"; light: made.look.paint?.[1] ?? "#ffffff" }
+        Paint { width: parent.width; height: parent.height - 1; clip: true; bands: made.look.bands; marks: made.look.marks }
+    }
+
+    // The upper stage with the fairing, and the escape tower of a crew
+    component MadeUpper: Item {
+        id: top
+        required property var look
+        readonly property real tower: look.tower ?? 0
+        readonly property real wide: look.fairing[0]
+        readonly property real tip: tower + look.fairing[2]
+        readonly property real under: tower + look.fairing[1]
+        // Below the fairing it gets narrower
+        readonly property real narrow: 0.8 * (wide - width)
+        width: look.wide
+        height: look.upper
+        Tube { y: top.under; width: parent.width; height: parent.height - y }
+        // Counted from the end of the fairing
+        Paint { y: top.under + top.narrow; width: parent.width; height: parent.height - y; clip: true; bands: top.look.upperBands ?? [] }
+        Outline {
+            x: (top.width - top.wide) / 2
+            width: top.wide; height: top.height
+            path: {
+                const w = top.wide, n = top.tip - top.tower, y = top.tower, side = (w - top.width) / 2;
+                return `M${side} ${top.under + top.narrow} L0 ${top.under} V${top.tip} C0 ${y + 0.45 * n} ${0.25 * w} ${y + 0.1 * n} ${w / 2} ${y} C${0.75 * w} ${y + 0.1 * n} ${w} ${y + 0.45 * n} ${w} ${top.tip} V${top.under} L${w - side} ${top.under + top.narrow} Z`;
+            }
+        }
+        Rectangle { x: (top.width - top.wide) / 2; y: top.under - 0.4; width: top.wide; height: 0.4; color: "#8b939c" }
+        Paint { x: (top.width - top.wide) / 2; width: top.wide; height: top.under; marks: top.look.upperMarks ?? [] }
+        Outline {
+            visible: top.tower > 0
+            x: top.width / 2 - 1.3; width: 2.6; height: top.tower + 1.5
+            path: `M0.7 ${top.tower + 1.5} L0.95 5.4 L0.3 4.4 H0.8 V1.2 L1.3 0 L1.8 1.2 V4.4 H2.3 L1.65 5.4 L1.9 ${top.tower + 1.5} Z`
+        }
+    }
+
+    component MadeSide: Item {
+        id: strap
+        required property var look
+        // On which side of the rocket it is: -1, 1, or 0 for one that flies alone
+        property int facing: 0
+        readonly property real tip: look.sides.size[2]
+        width: look.sides.size[0]
+        height: look.sides.size[1]
+        Shape {
+            visible: strap.look.sides.fins === true
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: "transparent"; fillColor: "#8b939c"
+                PathSvg { path: (strap.facing > 0 ? "" : `M0.3 ${strap.height - 5} L-1.5 ${strap.height - 1.4} V${strap.height} H0.3 Z `) + (strap.facing < 0 ? "" : `M${strap.width - 0.3} ${strap.height - 5} L${strap.width + 1.5} ${strap.height - 1.4} V${strap.height} H${strap.width - 0.3} Z`) }
+            }
+        }
+        Rectangle { x: 0.4; y: parent.height - 1; width: parent.width - 0.8; height: 1; color: "#23282e"; antialiasing: true }
+        Outline {
+            width: strap.width; height: strap.height
+            path: `M0 ${strap.tip} C0 ${0.6 * strap.tip} ${0.3 * strap.width} ${0.15 * strap.tip} ${strap.width / 2} 0 C${0.7 * strap.width} ${0.15 * strap.tip} ${strap.width} ${0.6 * strap.tip} ${strap.width} ${strap.tip} V${strap.height - 0.7} H0 Z`
+        }
+        Paint { width: parent.width; height: parent.height - 0.7; clip: true; bands: strap.look.sides.bands }
     }
 }

@@ -9,6 +9,10 @@
     <entry name="showGlenn" type="Bool"><default>true</default></entry>
     <entry name="showSls" type="Bool"><default>true</default></entry>
     <entry name="showElectron" type="Bool"><default>true</default></entry>
+    <entry name="showMarch" type="Bool"><default>true</default></entry>
+    <entry name="showAriane" type="Bool"><default>true</default></entry>
+    <entry name="showH3" type="Bool"><default>true</default></entry>
+    <entry name="showLvm" type="Bool"><default>true</default></entry>
     <entry name="skipStarlink" type="Bool"><default>true</default></entry>
     <entry name="showPad" type="Bool"><default>false</default></entry>
     <!-- The same on the desktop, where it is in nobody's way -->
